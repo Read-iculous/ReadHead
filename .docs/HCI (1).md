@@ -45,7 +45,7 @@ Phạm vi vận hành bao gồm:
 11. Xử lý mất mạng, lỗi backend, lỗi API Key, lỗi nhà cung cấp AI, lỗi trích xuất nội dung, lỗi phiên và xung đột đồng bộ.  
 12. Các hoạt động vận hành của nhóm phát triển: triển khai, giám sát cơ bản, sao lưu, khôi phục và xử lý sự cố.  
 13. Website tĩnh hỗ trợ hướng dẫn sử dụng, onboarding, khắc phục sự cố và cung cấp thông tin hỗ trợ.  
-14. Phân hệ Web Management Portal: User Dashboard (quản lý lịch sử đọc, ghi chú, BYOK key) và Admin Portal (giám sát telemetry cơ bản không lưu nội dung người đọc, kiểm duyệt trạng thái tài khoản active/suspended/banned và xem phản hồi người dùng).
+14. Phân hệ Web Management Portal: User Dashboard (quản lý lịch sử đọc, BYOK key) và Admin Portal (giám sát telemetry cơ bản không lưu nội dung người đọc, kiểm duyệt trạng thái tài khoản active/suspended/banned và xem phản hồi người dùng). (Quyết định 2026-11-29: chức năng 'ghi chú' được loại khỏi phạm vi — không có FR tương ứng trong SRS; nhu cầu tương tự được bao phủ bởi highlights.)
 
 ### **1.2.2. Out of Scope**
 

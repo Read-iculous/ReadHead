@@ -659,8 +659,8 @@ Các mục sau cần được chốt trong ADD, kế hoạch kiểm thử hoặc
 3. Nhà cung cấp AI được hỗ trợ trong MVP và giới hạn API tương ứng.  
 4. Ngưỡng hiệu năng định lượng và quy mô tải mục tiêu.  
 5. Tần suất sao lưu, RTO và RPO.  
-6. Chính sách lưu trữ, xóa dữ liệu và thời gian tồn tại của bản sao lưu.  
-7. Chính sách bảo vệ chi tiết cho trường hợp phát hiện một phần nội dung nhạy cảm trong yêu cầu.  
+6. Chính sách lưu trữ, xóa dữ liệu và thời gian tồn tại của bản sao lưu. **Đã quyết một phần (2026-11-29, phần TTL token và retention):** verification token TTL 24 giờ; password reset token TTL 30 phút; audit log retention 90 ngày (khớp ADR-020 của tài liệu kiến trúc BE); phần thời gian tồn tại của bản sao lưu vẫn còn mở.  
+7. Chính sách bảo vệ chi tiết cho trường hợp phát hiện một phần nội dung nhạy cảm trong yêu cầu. **Đã quyết (2026-11-29):** **Chặn toàn bộ yêu cầu** (block-all); người dùng sửa/loại phần nhạy cảm rồi **tự chủ động gửi lại**. Không xây dựng cơ chế cho phép phần không nhạy cảm đi qua trong MVP. (Quyết định 2026-11-29, khớp FR-SEC-06.)  
 8. Quy định pháp luật hoặc tiêu chuẩn bảo mật cụ thể cần tuân thủ.  
 9. Danh sách chức năng thực sự triển khai, chức năng mô phỏng và chức năng chưa có trong bản demo.
 

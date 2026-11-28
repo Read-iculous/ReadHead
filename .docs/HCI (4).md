@@ -98,6 +98,8 @@ Các hàng trên là danh mục kiểm tra truy vết, không phải 40 yêu c�
 
 Cần đặc tả rõ trường hợp một yêu cầu có cả nội dung nhạy cảm và không nhạy cảm: mặc định chặn toàn bộ hay cho phép gửi phần đã được người dùng chủ động loại bỏ nội dung nhạy cảm. Cũng cần làm rõ nội dung nào được xem trước khi gửi và những dữ liệu nào bị loại khỏi chính sách này.
 
+**Chặn toàn bộ yêu cầu** (block-all); người dùng sửa/loại phần nhạy cảm rồi **tự chủ động gửi lại**. Không xây dựng cơ chế cho phép phần không nhạy cảm đi qua trong MVP. (Quyết định 2026-11-29, khớp FR-SEC-06.)
+
 2\. Lưu trữ API Key
 
 Cần chốt key được lưu ở đâu, có mã hóa khi lưu và truyền hay không, ai có thể truy cập, và cách xử lý khi đăng xuất hoặc xóa tài khoản. Đây là quyết định cần phản ánh trong ADD và tạo ra yêu cầu bảo mật có thể kiểm thử trong SRS.
@@ -113,6 +115,14 @@ Chưa có ngưỡng được xác nhận cho độ trễ, tính sẵn sàng, th�
 5\. Phạm vi MVP và mô phỏng
 
 Mỗi chức năng cần trạng thái riêng: `Required`, `Optional`, `Simulated`, `Deferred` hoặc `Out of Scope`. Điều này giúp ADD không mô tả một kiến trúc triển khai đầy đủ cho tính năng chỉ cần mô phỏng trong demo.
+
+6\. Ghi nhận truy vết — Role Admin
+
+Role Admin chỉ được đặc tả tại OpsCon §1.2.1.14 và SRS (FR-ACC-14, FR-OPS-10/11/12); BRS, StRS, SyRS không định nghĩa role riêng. Trạng thái: chấp nhận có chủ đích (2026-11-29), đã đối chiếu theo SRS §4.4 (mục 7 — yêu cầu bổ sung truy vết cho FR-ACC-14, FR-OPS-10/11).
+
+7\. Ghi nhận truy vết — BR-21 (ghi nhớ vị trí đọc gần nhất)
+
+Trạng thái: **Deferred** — không có SYS-FUN/FR tương ứng, mức Should tại BRS, không nằm trong phạm vi MVP; xem xét lại ở giai đoạn sau.
 
 # **4\. Cách sử dụng RTM để tạo SRS và ADD**
 
