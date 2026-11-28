@@ -107,6 +107,8 @@ Người đọc là nhóm người dùng chính. Nhóm phát triển/vận hành
 
 # **3\. Specific Requirements**
 
+> **Phạm vi MVP (Out of scope):** TTS / đọc to văn bản (text-to-speech, read-aloud) KHÔNG thuộc phạm vi MVP của hệ thống. Tên sản phẩm "ReadHead" chỉ mang ý nghĩa hỗ trợ đọc hiểu, không hàm chứa tính năng đọc to.
+
 ## **3.1 External Interface Requirements**
 
 ### **3.1.1 User Interfaces (UI/UX)**
@@ -252,7 +254,14 @@ Hệ thống SHALL NOT tự động gửi lại một yêu cầu AI đã bị ch
 * FR-ACC-03: Khi phiên hết hạn hoặc người dùng đăng xuất, hệ thống SHALL dừng các thao tác cần xác thực cho đến khi người dùng đăng nhập lại.  
 * FR-ACC-04: Khi chuyển tài khoản trên cùng trình duyệt, hệ thống SHALL xóa dữ liệu phiên làm việc đang hoạt động của tài khoản trước khỏi vùng làm việc hiện tại và SHALL NOT để tài khoản mới truy cập dữ liệu đang chờ của tài khoản trước.  
 * FR-ACC-05: Sau khi đăng nhập lại, hệ thống SHALL cho phép người dùng tiếp tục thao tác theo trạng thái dữ liệu được hỗ trợ, nhưng SHALL NOT tự động gửi các yêu cầu AI còn chờ.  
-* FR-ACC-06: Khi phiên hết hạn, hệ thống SHALL bảo toàn trạng thái đọc và nội dung chưa gửi ở phạm vi cục bộ đã quy định để người dùng có thể tiếp tục sau khi đăng nhập, nếu môi trường vẫn cho phép.
+* FR-ACC-06: Khi phiên hết hạn, hệ thống SHALL bảo toàn trạng thái đọc và nội dung chưa gửi ở phạm vi cục bộ đã quy định để người dùng có thể tiếp tục sau khi đăng nhập, nếu môi trường vẫn cho phép.  
+* FR-ACC-07: Khi người dùng đăng ký tài khoản bằng email và mật khẩu, hệ thống SHALL gửi email xác minh đến địa chỉ email đã đăng ký thông qua dịch vụ gửi email được phê duyệt (Resend) và SHALL NOT coi tài khoản là đã xác minh cho đến khi người dùng hoàn tất xác minh theo hướng dẫn trong email.  
+* FR-ACC-08: Hệ thống SHALL chặn đăng nhập bằng phương thức email/mật khẩu đối với tài khoản chưa xác minh email và SHALL cung cấp cách để người dùng nhận lại email xác minh.  
+* FR-ACC-09: Hệ thống SHALL cho phép người dùng yêu cầu gửi lại email xác minh với giới hạn tần suất được cấu hình để chống lạm dụng.  
+* FR-ACC-10: Khi liên kết hoặc mã xác minh hết hạn hoặc đã được sử dụng, hệ thống SHALL thông báo rõ và SHALL cho phép người dùng yêu cầu xác minh mới thay vì để tài khoản ở trạng thái treo.  
+* FR-ACC-11: Khi người dùng yêu cầu khôi phục mật khẩu, hệ thống SHALL trả về thông báo trung tính như nhau bất kể địa chỉ email có tồn tại trong hệ thống hay không.  
+* FR-ACC-12: Sau khi đặt lại mật khẩu thành công, hệ thống SHALL thu hồi toàn bộ phiên đăng nhập đang hoạt động của tài khoản và SHALL yêu cầu người dùng đăng nhập lại.  
+* FR-ACC-13: Khi người dùng thay đổi địa chỉ email, hệ thống SHALL yêu cầu xác nhận mật khẩu hiện tại và SHALL yêu cầu xác minh địa chỉ email mới trước khi địa chỉ mới có hiệu lực.
 
 ### **3.2.2 Feature B — Onboarding and User Configuration**
 
@@ -271,6 +280,8 @@ Hệ thống SHALL NOT tự động gửi lại một yêu cầu AI đã bị ch
 * FR-CFG-05: Hệ thống SHALL cho phép người dùng bật hoặc tắt chế độ bảo vệ dữ liệu theo chính sách được xác định.  
 * FR-CFG-06: Hệ thống SHALL lưu các tùy chọn tài khoản được hỗ trợ và đồng bộ chúng giữa các thiết bị theo quy tắc dữ liệu tài khoản.  
 * FR-CFG-07: Hệ thống SHALL phân biệt thiết lập thiết yếu với thiết lập cá nhân hóa không thiết yếu để cho phép bỏ qua phần thiết lập không bắt buộc.
+* FR-CFG-08: Hệ thống SHALL cho phép người dùng chọn ngôn ngữ giao diện từ các ngôn ngữ được hỗ trợ (tiếng Việt, tiếng Anh), mặc định là tiếng Việt, tách biệt với ngôn ngữ đích của tính năng dịch.
+* FR-CFG-09: Hệ thống SHALL cho phép người dùng điều chỉnh cách trình bày nội dung trang đọc (font chuyên biệt cho chứng khó đọc, chữ in đậm tập trung, giãn dòng/ký tự, cỡ chữ, tương phản) và SHALL khôi phục nội dung gốc khi tắt điều chỉnh; việc điều chỉnh SHALL ưu tiên giữ nguyên giao diện gốc của trang khi có thể.  
 
 ### **3.2.3 Feature C — API Key Management**
 
@@ -320,7 +331,7 @@ Hệ thống SHALL NOT tự động gửi lại một yêu cầu AI đã bị ch
 **Outputs:** Câu trả lời, kết quả tác vụ hoặc thông báo lỗi.
 
 * FR-AI-01: Hệ thống SHALL hỗ trợ giải thích nội dung.  
-* FR-AI-02: Hệ thống SHALL hỗ trợ dịch nội dung.  
+* FR-AI-02: Hệ thống SHALL hỗ trợ dịch nội dung với ngôn ngữ đích được chọn từ danh sách ngôn ngữ được hỗ trợ (cấu hình trong cài đặt, chọn một ngôn ngữ hoạt động); khi dịch từ ngữ hoặc cụm từ, hệ thống SHALL giải thích nghĩa theo ngữ cảnh.  
 * FR-AI-03: Hệ thống SHALL hỗ trợ tóm tắt nội dung.  
 * FR-AI-04: Hệ thống SHALL hỗ trợ hỏi đáp dựa trên nội dung đọc được và câu hỏi của người dùng.  
 * FR-AI-05: Hệ thống SHALL cho phép nhiều lượt hỏi đáp trong cùng hội thoại và sử dụng ngữ cảnh hội thoại phù hợp.  
@@ -330,7 +341,9 @@ Hệ thống SHALL NOT tự động gửi lại một yêu cầu AI đã bị ch
 * FR-AI-09: Khi AI Service hoặc nhà cung cấp thất bại, hệ thống SHALL hiển thị trạng thái thất bại và bảo toàn yêu cầu chưa gửi hoặc chưa hoàn tất theo quy tắc lưu tạm.  
 * FR-AI-10: Hệ thống SHALL NOT tự động gửi lại yêu cầu sau khi người dùng sửa cấu hình hoặc khi kết nối được khôi phục.  
 * FR-AI-11: Hệ thống SHALL không khẳng định đã phân tích toàn bộ tài liệu nếu chỉ một phần nội dung được trích xuất thành công.  
-* FR-AI-12: Hệ thống SHALL cho phép người dùng đổi nhà cung cấp trước khi chủ động gửi yêu cầu khác.
+* FR-AI-12: Hệ thống SHALL cho phép người dùng đổi nhà cung cấp trước khi chủ động gửi yêu cầu khác.  
+* FR-AI-13: Hệ thống SHALL cho phép người dùng đánh dấu kết quả AI là hữu ích hoặc không hữu ích (thumbs up/down).  
+* FR-AI-14: Hệ thống SHALL cho phép người dùng báo cáo kết quả chưa chính xác và SHALL NOT bắt buộc người dùng nhập lý do khi báo cáo hoặc khi đánh giá.
 
 ### **3.2.6 Feature F — Comprehension Questions**
 
@@ -347,6 +360,7 @@ Hệ thống SHALL NOT tự động gửi lại một yêu cầu AI đã bị ch
 * FR-CMP-03: Hệ thống SHALL cho phép người dùng trả lời, bỏ qua hoặc điều chỉnh việc hỗ trợ theo khả năng giao diện.  
 * FR-CMP-04: Khi nội dung nguồn không đủ để tạo câu hỏi phù hợp, hệ thống SHALL thông báo giới hạn thay vì tạo câu hỏi và khẳng định chúng dựa trên toàn bộ nguồn.  
 * FR-CMP-05: Hệ thống SHALL tuân thủ chính sách bảo vệ dữ liệu khi gửi nội dung phục vụ tạo câu hỏi.
+* FR-CMP-06: Hệ thống SHALL cho phép người dùng xem lại lịch sử các bài kiểm tra hiểu bài đã thực hiện (bao gồm bài chưa hoàn thành, được đánh dấu riêng) và xem xu hướng điểm số theo thời gian trên giao diện dashboard.
 
 ### **3.2.7 Feature G — Proactive Reading Support and Personalization**
 
@@ -363,7 +377,11 @@ Hệ thống SHALL NOT tự động gửi lại một yêu cầu AI đã bị ch
 * FR-PRV-03: Hệ thống SHALL không tự thực hiện hành động thay mặt người dùng nếu hành động đó cần sự chấp thuận của người dùng.  
 * FR-PRV-04: Hệ thống SHALL áp dụng các tùy chọn cá nhân hóa đã lưu khi chúng có liên quan đến tác vụ hiện tại.  
 * FR-PRV-05: Hệ thống SHALL không làm gián đoạn nội dung đọc chính chỉ để hiển thị một gợi ý không thiết yếu.  
-* FR-PRV-06: Hệ thống SHALL không coi việc phát hiện nội dung hoặc trạng thái đọc là chính xác tuyệt đối khi cơ chế phát hiện có giới hạn.
+* FR-PRV-06: Hệ thống SHALL không coi việc phát hiện nội dung hoặc trạng thái đọc là chính xác tuyệt đối khi cơ chế phát hiện có giới hạn.  
+* FR-PRV-07: Trước khi sử dụng lịch sử đọc hoặc tương tác AI để cá nhân hóa trải nghiệm, hệ thống SHALL thông báo rõ mục đích và SHALL xin sự đồng ý của người dùng theo cơ chế opt-in. Phạm vi cá nhân hóa bao gồm: sử dụng lịch sử đọc và tương tác AI để (a) điều chỉnh mức chi tiết/cách giải thích phù hợp trình độ đọc của người dùng, (b) cải thiện gợi ý chủ động. Đồng ý cá nhân hóa là thiết lập độc lập với chế độ bảo vệ dữ liệu.  
+* FR-PRV-08: Khi người dùng chưa đồng ý hoặc đã rút lại đồng ý, hệ thống SHALL NOT sử dụng lịch sử đọc hoặc tương tác AI cho mục đích cá nhân hóa.  
+* FR-PRV-09: Hệ thống SHALL cho phép người dùng xem và xóa dữ liệu cá nhân hóa thuộc tài khoản theo phạm vi chức năng được xác định.
+* FR-PRV-10: Hệ thống SHOULD tổng hợp tín hiệu đọc và kết quả kiểm tra hiểu bài theo cặp (người dùng, tên miền) để tạo tín hiệu mức độ khó mang tính heuristic, hiển thị cho người dùng và dùng để tinh chỉnh gợi ý chủ động; tín hiệu này SHALL NOT được trình bày như một đánh giá chắc chắn về mức độ hiểu (FR-PRV-06), và SHALL chỉ được dùng cho mục đích cá nhân hóa khi người dùng đã đồng ý (FR-PRV-07, FR-PRV-08). Việc xóa dữ liệu đọc của người dùng SHALL đồng thời đặt lại tín hiệu này.  
 
 ### **3.2.8 Feature H — Privacy and Data Protection**
 
@@ -451,7 +469,7 @@ Hệ thống SHALL NOT tự động gửi lại một yêu cầu AI đã bị ch
 
 ### **3.2.12 Feature L — Monitoring and Operational Support**
 
-**Mục đích:** Hỗ trợ nhóm phát triển và vận hành phát hiện lỗi cơ bản.
+**Mục đích:** Hỗ trợ nhóm phát triển và vận hành phát hiện lỗi cơ bản và cung cấp thông tin mức sử dụng AI cho người dùng.
 
 **Inputs:** Sự kiện trạng thái dịch vụ, lỗi ứng dụng và kết quả kết nối tới các thành phần cần thiết.
 
@@ -463,7 +481,11 @@ Hệ thống SHALL NOT tự động gửi lại một yêu cầu AI đã bị ch
 * FR-OPS-02: Hệ thống SHALL ghi nhận đủ thông tin kỹ thuật để phân loại lỗi thông thường trong phạm vi vận hành.  
 * FR-OPS-03: Log SHALL NOT chứa API Key đầy đủ, thông tin xác thực có thể tái sử dụng hoặc nội dung nhạy cảm không cần thiết cho mục đích vận hành.  
 * FR-OPS-04: Hệ thống SHALL cung cấp thông tin lỗi đủ hữu ích để nhóm phát triển xử lý sự cố mà không tiết lộ dữ liệu tài khoản trái phép.  
-* FR-OPS-05: Quy trình sao lưu và phục hồi SHALL được quy định trong tài liệu vận hành và thiết kế; các chỉ tiêu RTO/RPO chỉ được đưa vào khi được phê duyệt.
+* FR-OPS-05: Quy trình sao lưu và phục hồi SHALL được quy định trong tài liệu vận hành và thiết kế; các chỉ tiêu RTO/RPO chỉ được đưa vào khi được phê duyệt.  
+* FR-OPS-06: Hệ thống SHALL ghi nhận mức sử dụng AI dạng tổng hợp (aggregate) theo người dùng, theo ngày, theo nhà cung cấp và theo mô hình khi nhà cung cấp trả về thông tin usage trong phản hồi.  
+* FR-OPS-07: Hệ thống SHALL hiển thị mức sử dụng AI của người dùng trong giao diện extension hoặc dashboard theo phạm vi dữ liệu mà nhà cung cấp cung cấp.  
+* FR-OPS-08: Khi nhà cung cấp không trả về metadata usage, hệ thống SHALL hiển thị trạng thái không khả dụng (null) và SHALL NOT hiển thị số liệu ước tính như thể là số liệu thực tế.  
+* FR-OPS-09: Khi chế độ bảo vệ dữ liệu đang bật, hệ thống SHALL vẫn ghi nhận mức sử dụng tổng hợp không gắn kèm nội dung và SHALL NOT lưu nội dung câu hỏi hoặc câu trả lời vào dữ liệu usage.
 
 ---
 
@@ -495,7 +517,15 @@ Các yêu cầu hiệu năng cần được kiểm chứng trong điều kiện 
 * NFR-SEC-09: Hệ thống SHALL phân biệt dữ liệu nghiệp vụ, dữ liệu vận hành và dữ liệu gửi cho nhà cung cấp AI để áp dụng chính sách bảo vệ phù hợp.  
 * NFR-SEC-10: Hệ thống SHALL không tuyên bố dữ liệu đã được xóa hoàn toàn khỏi hệ thống bên ngoài nếu không có cơ chế xác nhận tương ứng.  
 * NFR-SEC-11: Cơ chế phát hiện nội dung nhạy cảm SHALL được xem là cơ chế giảm rủi ro, không phải bảo đảm phát hiện tuyệt đối mọi dữ liệu nhạy cảm.  
-* NFR-SEC-12: Các chính sách lưu trữ, thời hạn giữ dữ liệu, xóa dữ liệu và xử lý bản sao lưu SHALL được xác định trước khi phát hành chính thức.
+* NFR-SEC-12: Các chính sách lưu trữ, thời hạn giữ dữ liệu, xóa dữ liệu và xử lý bản sao lưu SHALL được xác định trước khi phát hành chính thức.  
+* NFR-SEC-13: Các giao diện xác thực (đăng nhập, đăng ký, khôi phục mật khẩu, gửi lại email xác minh) SHALL áp dụng giới hạn tần suất (rate limiting) phù hợp để chống brute force và credential stuffing.  
+* NFR-SEC-14: Phản hồi của các chức năng đăng nhập, đăng ký và khôi phục mật khẩu SHALL thống nhất về nội dung và SHALL không để thời gian phản hồi phân biệt được sự tồn tại của tài khoản, nhằm chống user enumeration.  
+* NFR-SEC-15: Hệ thống SHALL giới hạn số lần gửi email xác minh và email khôi phục mật khẩu theo tài khoản và theo địa chỉ email trong một khoảng thời gian xác định để giảm nguy cơ email bombing.  
+* NFR-SEC-16: Mã xác minh email và mã đặt lại mật khẩu SHALL có độ nhiễu (entropy) tối thiểu 128 bit, SHALL được lưu ở dạng băm, SHALL có thời hạn hiệu lực ngắn, SHALL chỉ được sử dụng một lần và SHALL được so sánh theo cơ chế constant-time.  
+* NFR-SEC-17: Việc đặt lại mật khẩu thành công SHALL dẫn đến thu hồi toàn bộ phiên đăng nhập hiện hành của tài khoản.  
+* NFR-SEC-18: Liên kết tài khoản OAuth tự động SHALL chỉ được thực hiện khi địa chỉ email do nhà cung cấp OAuth trả về đã được xác minh; khi liên kết xảy ra, hệ thống SHALL gửi thông báo đến địa chỉ email của chủ tài khoản hiện có.  
+* NFR-SEC-19: Các API xác thực SHALL sử dụng token kiểu Bearer truyền qua header thay vì cookie xác thực; nếu sau này sử dụng cookie xác thực, hệ thống SHALL bổ sung cơ chế chống CSRF tương ứng trước khi phát hành.  
+* NFR-SEC-20: Các lời gọi từ Backend và AI Service đến dịch vụ bên ngoài (nhà cung cấp AI, dịch vụ gửi email) SHALL sử dụng URL cố định đã được cấu hình và phê duyệt và SHALL NOT truy xuất URL từ đầu vào không tin cậy, nhằm chống SSRF.
 
 ### **3.3.3 Usability & Software Quality Attributes**
 
@@ -545,7 +575,7 @@ Phần này xác định các ràng buộc mà SRS cần phản ánh. Chi tiết
 
 * CON-01: Phần giao diện chính của người dùng SHALL được triển khai dưới dạng Chrome Extension.  
 * CON-02: Công nghệ giao diện SHALL sử dụng React theo quyết định công nghệ của dự án.  
-* CON-03: Backend SHALL sử dụng .NET theo quyết định công nghệ của dự án.  
+* CON-03: Backend SHALL sử dụng Python với framework FastAPI (async) theo quyết định công nghệ của dự án, được ghi nhận trong ADD.  
 * CON-04: AI Service SHALL được phát triển bằng Python và được tách thành thành phần logic riêng với Backend.  
 * CON-05: Backend và AI Service SHALL giao tiếp qua giao diện được xác định rõ; việc tách logic không bắt buộc hai thành phần phải triển khai trên hai máy chủ vật lý khác nhau.  
 * CON-06: Hệ thống SHALL hỗ trợ cách tích hợp nhà cung cấp AI cho phép thay đổi hoặc bổ sung provider mà không cần viết lại toàn bộ chức năng hỗ trợ đọc.  
@@ -598,6 +628,14 @@ Một yêu cầu có thể sử dụng nhiều phương pháp. Các mã kiểm t
 | VT-18 | NFR-AI-01–05 | Đánh giá groundedness, mức phù hợp với nguồn và chất lượng hoàn thành tác vụ bằng bộ dữ liệu, giao thức và ngưỡng đã phê duyệt | T, A | High |
 | VT-19 | CON-01–14 | Kiểm tra các ràng buộc công nghệ, hợp đồng giao tiếp và tài liệu kiến trúc tương ứng | I, A | High |
 | VT-20 | COM-01–06, SWI-02–06 | Kiểm tra giao thức, xác thực, timeout, xử lý lỗi và tương thích giao diện giữa các thành phần | T, I | High |
+| VT-21 | FR-ACC-07–13, NFR-SEC-13–17 | Đăng ký bằng email và xác minh, chặn đăng nhập khi chưa xác minh, gửi lại email có giới hạn, liên kết hết hạn, quên mật khẩu trả thông báo trung tính, đặt lại mật khẩu thu hồi phiên và đổi email có xác minh mật khẩu + email mới | T, D | Critical |
+| VT-22 | FR-OPS-06–09 | Ghi nhận và hiển thị mức sử dụng AI theo người dùng/ngày/nhà cung cấp/mô hình; hiển thị trạng thái không khả dụng khi thiếu metadata; chế độ bảo vệ dữ liệu vẫn ghi aggregate không gắn nội dung | T, D | High |
+| VT-23 | FR-AI-13–14 | Thumbs up/down và báo cáo kết quả AI; kiểm tra không bắt buộc nhập lý do | T, D | Medium |
+| VT-24 | FR-PRV-07–09 | Xin phép opt-in trước khi cá nhân hóa, ngừng sử dụng dữ liệu khi rút lại đồng ý, xem và xóa dữ liệu cá nhân hóa | T, D | High |
+| VT-25 | NFR-SEC-13–20 | Kiểm thử rate limiting xác thực, phản hồi chống enumeration, giới hạn gửi email, thuộc tính token xác minh (entropy, băm, TTL, single-use), thu hồi phiên sau đặt lại mật khẩu, điều kiện OAuth linking, cấu hình Bearer/CSRF và kiểm soát URL outbound | T, I | Critical |
+| VT-26 | FR-CMP-06, FR-CFG-08, FR-AI-02 | Xem lại lịch sử kiểm tra hiểu bài (kể cả bài chưa hoàn thành) và xu hướng điểm; chọn ngôn ngữ giao diện và ngôn ngữ đích dịch từ danh sách được hỗ trợ; kiểm tra dịch kèm giải thích ngữ cảnh và từ chối ngôn ngữ không hỗ trợ | T, D | Medium |
+| VT-27 | FR-CFG-09 | Bật/tắt điều chỉnh trình bày nội dung (font, đậm tập trung, giãn dòng/ký tự) và khôi phục nội dung gốc; kiểm tra không phá trang web động, ưu tiên giữ giao diện gốc của trang | T, D | High |
+| VT-28 | FR-PRV-10 | Kiểm tra tín hiệu mức độ khó theo (người dùng, tên miền): thiếu dữ liệu → không đưa tín hiệu; consent OFF → không điều biến gợi ý; Privacy Mode → không ghi tín hiệu mới; xóa dữ liệu → tín hiệu đặt lại; gợi ý có ghi nhãn heuristic và giới hạn số lần/ngày/tên miền | T, D | Medium |
 
 ## **4.3 Demo acceptance and validation**
 
@@ -651,5 +689,7 @@ Không được coi một yêu cầu là đã hoàn tất chỉ vì có thiết 
 3. Chốt chính sách lưu API Key, thời hạn lưu dữ liệu và xử lý bản sao lưu.  
 4. Phê duyệt các ngưỡng hiệu năng và tiêu chí đánh giá AI.  
 5. Chốt danh sách tính năng MVP, mô phỏng và hoãn lại.  
-6. Bổ sung mã ADD và test case thực tế vào RTM.
+6. Bổ sung mã ADD và test case thực tế vào RTM.  
+7. Bổ sung liên kết truy vết nguồn (ví dụ BR-15, BR-26/40, BR-27–29, BR-05/06/07, BR-38, BR-08, BR-11) cho các FR bổ sung về xác minh email, mức sử dụng AI, phản hồi AI, đồng ý cá nhân hóa, lịch sử kiểm tra hiểu bài, cài đặt ngôn ngữ, điều chỉnh trình bày nội dung (FR-CFG-09) và tín hiệu mức độ khó (FR-PRV-10) trong RTM.  
+8. Đã chốt: Backend sử dụng Python/FastAPI (CON-03 đã cập nhật tương ứng).  
 
