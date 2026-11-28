@@ -262,6 +262,7 @@ Hệ thống SHALL NOT tự động gửi lại một yêu cầu AI đã bị ch
 * FR-ACC-11: Khi người dùng yêu cầu khôi phục mật khẩu, hệ thống SHALL trả về thông báo trung tính như nhau bất kể địa chỉ email có tồn tại trong hệ thống hay không.  
 * FR-ACC-12: Sau khi đặt lại mật khẩu thành công, hệ thống SHALL thu hồi toàn bộ phiên đăng nhập đang hoạt động của tài khoản và SHALL yêu cầu người dùng đăng nhập lại.  
 * FR-ACC-13: Khi người dùng thay đổi địa chỉ email, hệ thống SHALL yêu cầu xác nhận mật khẩu hiện tại và SHALL yêu cầu xác minh địa chỉ email mới trước khi địa chỉ mới có hiệu lực.
+* FR-ACC-14: Hệ thống SHALL cho phép quản trị viên xem danh sách tài khoản (phân trang, tìm kiếm) và thay đổi trạng thái tài khoản giữa Active/Suspended/Banned; việc thay đổi trạng thái SHALL có hiệu lực tức thời (thu hồi phiên đang hoạt động), SHALL ngăn quản trị viên tự thay đổi trạng thái của chính mình, và SHALL NOT tiết lộ thông tin nhạy cảm của người dùng cho quản trị viên ngoài phạm vi dữ liệu tổng hợp đã quy định.  
 
 ### **3.2.2 Feature B — Onboarding and User Configuration**
 
@@ -486,6 +487,8 @@ Hệ thống SHALL NOT tự động gửi lại một yêu cầu AI đã bị ch
 * FR-OPS-07: Hệ thống SHALL hiển thị mức sử dụng AI của người dùng trong giao diện extension hoặc dashboard theo phạm vi dữ liệu mà nhà cung cấp cung cấp.  
 * FR-OPS-08: Khi nhà cung cấp không trả về metadata usage, hệ thống SHALL hiển thị trạng thái không khả dụng (null) và SHALL NOT hiển thị số liệu ước tính như thể là số liệu thực tế.  
 * FR-OPS-09: Khi chế độ bảo vệ dữ liệu đang bật, hệ thống SHALL vẫn ghi nhận mức sử dụng tổng hợp không gắn kèm nội dung và SHALL NOT lưu nội dung câu hỏi hoặc câu trả lời vào dữ liệu usage.
+* FR-OPS-10: Hệ thống SHALL ghi vết bất biến (audit trail) các hành động quản trị nhạy cảm — thay đổi trạng thái tài khoản, gửi liên kết đặt lại mật khẩu, nâng quyền qua công cụ vận hành — gồm tác nhân, đối tượng, hành động, thời điểm; SHALL bảo vệ vết này khỏi sửa/xóa trái phép và SHALL giới hạn thời gian lưu trữ theo chính sách đã phê duyệt.
+* FR-OPS-11: Việc nâng/hạ quyền quản trị SHALL chỉ được thực hiện qua công cụ vận hành có kiểm soát (CLI bootstrap); hệ thống SHALL NOT cung cấp self-service đổi vai trò trong giao diện người dùng, và SHALL NOT cho phép khóa (suspend/ban) quản trị viên cuối cùng còn hoạt động.  
 
 ---
 
@@ -636,6 +639,7 @@ Một yêu cầu có thể sử dụng nhiều phương pháp. Các mã kiểm t
 | VT-26 | FR-CMP-06, FR-CFG-08, FR-AI-02 | Xem lại lịch sử kiểm tra hiểu bài (kể cả bài chưa hoàn thành) và xu hướng điểm; chọn ngôn ngữ giao diện và ngôn ngữ đích dịch từ danh sách được hỗ trợ; kiểm tra dịch kèm giải thích ngữ cảnh và từ chối ngôn ngữ không hỗ trợ | T, D | Medium |
 | VT-27 | FR-CFG-09 | Bật/tắt điều chỉnh trình bày nội dung (font, đậm tập trung, giãn dòng/ký tự) và khôi phục nội dung gốc; kiểm tra không phá trang web động, ưu tiên giữ giao diện gốc của trang | T, D | High |
 | VT-28 | FR-PRV-10 | Kiểm tra tín hiệu mức độ khó theo (người dùng, tên miền): thiếu dữ liệu → không đưa tín hiệu; consent OFF → không điều biến gợi ý; Privacy Mode → không ghi tín hiệu mới; xóa dữ liệu → tín hiệu đặt lại; gợi ý có ghi nhãn heuristic và giới hạn số lần/ngày/tên miền | T, D | Medium |
+| VT-29 | FR-OPS-10, FR-OPS-11, FR-ACC-14 | Quản trị trạng thái tài khoản: phân trang/tìm kiếm, hiệu lực tức thời kèm thu hồi phiên, chặn tự sửa trạng thái, chặn khóa quản trị viên cuối; audit trail ghi đủ tác nhân/đối tượng/hành động cho suspend/ban/reactivate, gửi liên kết đặt lại và nâng quyền CLI; vai trò chỉ đổi qua CLI; truy cập admin endpoint bằng vai trò không đủ quyền bị từ chối | T, I | High |
 
 ## **4.3 Demo acceptance and validation**
 
@@ -690,6 +694,6 @@ Không được coi một yêu cầu là đã hoàn tất chỉ vì có thiết 
 4. Phê duyệt các ngưỡng hiệu năng và tiêu chí đánh giá AI.  
 5. Chốt danh sách tính năng MVP, mô phỏng và hoãn lại.  
 6. Bổ sung mã ADD và test case thực tế vào RTM.  
-7. Bổ sung liên kết truy vết nguồn (ví dụ BR-15, BR-26/40, BR-27–29, BR-05/06/07, BR-38, BR-08, BR-11) cho các FR bổ sung về xác minh email, mức sử dụng AI, phản hồi AI, đồng ý cá nhân hóa, lịch sử kiểm tra hiểu bài, cài đặt ngôn ngữ, điều chỉnh trình bày nội dung (FR-CFG-09) và tín hiệu mức độ khó (FR-PRV-10) trong RTM.  
+7. Bổ sung liên kết truy vết nguồn (ví dụ BR-15, BR-26/40, BR-27–29, BR-05/06/07, BR-38, BR-08, BR-11) cho các FR bổ sung về xác minh email, mức sử dụng AI, phản hồi AI, đồng ý cá nhân hóa, lịch sử kiểm tra hiểu bài, cài đặt ngôn ngữ, điều chỉnh trình bày nội dung (FR-CFG-09), tín hiệu mức độ khó (FR-PRV-10), audit trail quản trị và quản lý trạng thái tài khoản (FR-OPS-10/11, FR-ACC-14) trong RTM.  
 8. Đã chốt: Backend sử dụng Python/FastAPI (CON-03 đã cập nhật tương ứng).  
 
