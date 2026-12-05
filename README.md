@@ -18,6 +18,6 @@ ReadHead/
 ---
 
 ## 📜 Specifications & Documentation
-- **Core Requirements (ISO 29148)**: BRS, OpsCon, StRS, SyRS, RTM, and SRS Draft 0.1 located in `ReadHead-FE/HCI*.md`.
+- **Core Requirements (ISO 29148)**: BRS, OpsCon, StRS, SyRS, RTM, and SRS Draft 0.1 located in `.docs/HCI*.md` (repository root).
 - **Backend Technical Docs**: Located in `ReadHead-BE/.docs/`.
 - **Frontend Technical Docs**: Located in `ReadHead-FE/.docs/`.

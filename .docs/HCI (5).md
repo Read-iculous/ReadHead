@@ -357,7 +357,7 @@ Hệ thống SHALL NOT tự động gửi lại một yêu cầu AI đã bị ch
 **Outputs:** Câu hỏi, trạng thái trả lời hoặc thông báo không đủ nội dung.
 
 * FR-CMP-01: Hệ thống SHALL hỗ trợ tạo câu hỏi kiểm tra mức độ hiểu bài dựa trên nội dung có thể truy cập.  
-* FR-CMP-02: Khi tính năng được kích hoạt theo điều kiện cấu hình, hệ thống SHALL có thể đề xuất câu hỏi sau khi người dùng đọc một lượng nội dung phù hợp.  
+* FR-CMP-02: Khi tính năng được kích hoạt theo điều kiện cấu hình, hệ thống SHALL có thể đề xuất câu hỏi sau khi người dùng đọc một lượng nội dung phù hợp. *(Ghi chú 2026-12-05 — RTM §3 mục 9: trong MVP, "điều kiện cấu hình" được hiểu là kích hoạt chủ động từ người dùng; gợi ý tự động theo cột mốc đọc và cấu hình tần suất thuộc giai đoạn sau MVP.)*  
 * FR-CMP-03: Hệ thống SHALL cho phép người dùng trả lời, bỏ qua hoặc điều chỉnh việc hỗ trợ theo khả năng giao diện.  
 * FR-CMP-04: Khi nội dung nguồn không đủ để tạo câu hỏi phù hợp, hệ thống SHALL thông báo giới hạn thay vì tạo câu hỏi và khẳng định chúng dựa trên toàn bộ nguồn.  
 * FR-CMP-05: Hệ thống SHALL tuân thủ chính sách bảo vệ dữ liệu khi gửi nội dung phục vụ tạo câu hỏi.
@@ -427,6 +427,14 @@ Hệ thống SHALL NOT tự động gửi lại một yêu cầu AI đã bị ch
 * FR-HIS-08: Hệ thống SHALL không cho người dùng truy cập dữ liệu hội thoại thuộc tài khoản khác.  
 * FR-HIS-09: Chế độ bảo vệ dữ liệu SHALL NOT được diễn giải là chế độ không lưu lịch sử.  
 * FR-HIS-10: Hệ thống SHALL công bố hoặc thể hiện phù hợp giới hạn liên quan đến việc xóa dữ liệu khỏi bản sao lưu nếu dữ liệu đó chưa được loại bỏ ngay lập tức.
+* FR-HL-01: Hệ thống SHALL cho phép người dùng tạo điểm nhấn (highlight) cho đoạn văn bản trên trang đọc và lưu điểm nhấn theo tài khoản.  
+* FR-HL-02: Hệ thống SHALL cho phép người dùng chỉnh sửa màu và ghi chú cá nhân của điểm nhấn đã lưu.  
+* FR-HL-03: Hệ thống SHALL cho phép người dùng xóa điểm nhấn; việc xóa SHALL được ghi nhận theo cơ chế xóa mềm (tombstone) để đồng bộ nhất quán.  
+* FR-HL-04: Hệ thống SHALL hiển thị danh sách điểm nhấn của người dùng với phân trang (tối đa 200 điểm nhấn mỗi trang).  
+* FR-HL-05: Hệ thống SHALL chỉ cho phép truy cập, sửa và xóa điểm nhấn thuộc tài khoản của người dùng hiện hành.  
+* FR-HL-06: Điểm nhấn SHALL được đồng bộ giữa các thiết bị theo cùng cơ chế đồng bộ và xử lý xung đột của Feature J (FR-SYN-01–08).
+
+> **Bổ sung 2026-12-05 (amendment GAP-02 — xem RTM §3 mục 8):** nhóm FR-HL được thêm làm neo truy vết cho chức năng điểm nhấn; nhu cầu gốc tại OpsCon §1.2.1.14 (nhu cầu "ghi chú" được phủ bởi highlights). Chức năng này đã được triển khai đầy đủ ở BE-26 và FE-19/FE-20.
 
 ### **3.2.10 Feature J — Synchronization and Conflict Handling**
 
@@ -643,6 +651,7 @@ Một yêu cầu có thể sử dụng nhiều phương pháp. Các mã kiểm t
 | VT-27 | FR-CFG-09 | Bật/tắt điều chỉnh trình bày nội dung (font, đậm tập trung, giãn dòng/ký tự) và khôi phục nội dung gốc; kiểm tra không phá trang web động, ưu tiên giữ giao diện gốc của trang | T, D | High |
 | VT-28 | FR-PRV-10 | Kiểm tra tín hiệu mức độ khó theo (người dùng, tên miền): thiếu dữ liệu → không đưa tín hiệu; consent OFF → không điều biến gợi ý; Privacy Mode → không ghi tín hiệu mới; xóa dữ liệu → tín hiệu đặt lại; gợi ý có ghi nhãn heuristic và giới hạn số lần/ngày/tên miền | T, D | Medium |
 | VT-29 | FR-OPS-10, FR-OPS-11, FR-OPS-12, FR-ACC-14 | Quản trị trạng thái tài khoản: phân trang/tìm kiếm, hiệu lực tức thời kèm thu hồi phiên, chặn tự sửa trạng thái, chặn khóa quản trị viên cuối; audit trail ghi đủ tác nhân/đối tượng/hành động cho suspend/ban/reactivate, gửi liên kết đặt lại và nâng quyền CLI; vai trò chỉ đổi qua CLI; truy cập admin endpoint bằng vai trò không đủ quyền bị từ chối; phản hồi người dùng hiển thị cho admin dạng tổng hợp không định danh (helpful/unhelpful, lý do báo cáo, điểm hài lòng tổng hợp) và admin không truy cập được nội dung hội thoại/đọc hay định danh cá nhân (FR-OPS-12) | T, I | High |
+| VT-30 | FR-HL-01–06 | Tạo/sửa/xóa điểm nhấn trên trang đọc, danh sách phân trang (200/trang), quyền sở hữu đúng tài khoản, đồng bộ và xử lý xung đột theo Feature J (bổ sung 2026-12-05 — amendment GAP-02) | T, I | High |
 
 ## **4.3 Demo acceptance and validation**
 
