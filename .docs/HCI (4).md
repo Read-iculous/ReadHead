@@ -123,6 +123,31 @@ Role Admin chỉ được đặc tả tại OpsCon §1.2.1.14 và SRS (FR-ACC-14
 7\. Ghi nhận truy vết — BR-21 (ghi nhớ vị trí đọc gần nhất)
 
 Trạng thái: **Deferred** — không có SYS-FUN/FR tương ứng, mức Should tại BRS, không nằm trong phạm vi MVP; xem xét lại ở giai đoạn sau.
+**Chốt 2026-12-05: bị thay thế (superseded)** bởi FR-CNT-07/08 + SYS-TRANS-01, vốn cấm tự khôi phục vị trí/ngữ cảnh đọc khi mở lại hội thoại hoặc tiện ích. FE triển khai phía cấm (không auto-restore; rebind chủ động theo FR-SYN-08). Không xem xét lại trừ khi có quyết định mới của sản phẩm.
+
+8\. Ghi nhận truy vết — Điểm nhấn (highlights) chưa có FR (chốt 2026-12-05 — GAP-02)
+
+Nhu cầu "ghi chú" tại OpsCon §1.2.1.14 được phủ bởi highlights nhưng SRS trước đây không có mã yêu cầu. **Chốt:** thêm nhóm **FR-HL-01–06** vào SRS §3.2.9 (Feature I) và dòng xác minh VT-30 vào §4.2 như amendment hành chính; chức năng đã triển khai đầy đủ ở BE-26 và FE-19/FE-20.
+
+9\. Ghi nhận truy vết — FR-CMP-02 (điều kiện gợi ý quiz) (chốt 2026-12-05 — GAP-04)
+
+**Chốt:** trong MVP, "điều kiện cấu hình" = **kích hoạt chủ động từ người dùng** (FE-13/FE-26 như đã thiết kế). Gợi ý tự động theo cột mốc đọc và cấu hình tần suất người dùng (liên quan BR-07) thuộc **backlog sau MVP**; khi triển khai phải xác định điều kiện cụ thể và thêm FR cho giao diện cấu hình.
+
+10\. Ghi nhận truy vết — BR-08 (tùy chỉnh kết quả hỗ trợ) (chốt 2026-12-05 — GAP-05)
+
+**Chốt:** BR-08 được đáp ứng trong MVP qua **hội thoại hỏi–đáp** và **kiểm soát cá nhân hóa opt-in** (FR-PRV-04/07); không thêm FR riêng cho cơ chế điều khiển nhanh theo từng yêu cầu.
+
+11\. Ghi nhận truy vết — Nhập nội dung thủ công khi trích xuất thất bại (chốt 2026-12-05 — GAP-01)
+
+SYS-FUN-016, OpsCon kịch bản 2/7 và VAL-03 yêu cầu hạ thấp an toàn khi trích xuất thất bại (thông báo giới hạn; không gửi yêu cầu AI pretending đã đọc trang). SRS không có mã FR cho bề mặt nhập tay. **Chốt:** MVP chỉ có **thông báo giới hạn** (composer bị khóa, không gửi gì); cơ chế dán nội dung thủ công thuộc **backlog sau MVP** và khi triển khai phải có FR riêng.
+
+12\. Ghi nhận truy vết — Trang xác minh email / đặt lại mật khẩu (chốt 2026-12-05 — GAP-06)
+
+Logic backend đã có mã (FR-ACC-07–13, NFR-SEC-16); các bề mặt UI (web `/verify-email`, `/forgot-password`, `/reset-password` và bản phản chiếu trên tiện ích) được đặc tả ở cấp tài liệu FE (`ReadHead-FE/.docs/ui/web-dashboard.md` §2, `extension-surfaces.md` §4). **Chốt:** không thêm mã UI mới trong MVP; SRS có thể bổ sung ghi chú dẫn chiếu ở lần chỉnh sửa sau.
+
+13\. Ghi nhận truy vết — Phạm vi bề mặt Web User Portal (chốt 2026-12-05 — GAP-07)
+
+OpsCon §1.2.1.14 định nghĩa dashboard web nhưng SRS phân bổ FR cho web chỉ ngầm định (FR-CMP-06, FR-OPS-07). **Chốt:** phân công thành phần ghi trong `ReadHead-FE/.docs/architecture/overview.md` là chuẩn cho MVP — **web sở hữu**: xem lại lịch sử đọc/highlights, xuất dữ liệu, trung tâm tài khoản & GDPR, tiến độ quiz; **tiện ích sở hữu**: mọi bề mặt còn lại. Nên phản chiếu vào SRS/RTM ở lần chỉnh sửa sau.
 
 # **4\. Cách sử dụng RTM để tạo SRS và ADD**
 

@@ -332,7 +332,7 @@ Các yêu cầu dưới đây mô tả năng lực và kết quả nghiệp vụ
 
 ### **4.1.3 Cá nhân hóa và hỗ trợ chủ động**
 
-**BR-08 — Tùy chỉnh kết quả hỗ trợ:** Người dùng phải có khả năng yêu cầu giải thích lại, điều chỉnh độ dài, mức độ chi tiết và cách diễn đạt phù hợp với trình độ hoặc nhu cầu.
+**BR-08 — Tùy chỉnh kết quả hỗ trợ:** Người dùng phải có khả năng yêu cầu giải thích lại, điều chỉnh độ dài, mức độ chi tiết và cách diễn đạt phù hợp với trình độ hoặc nhu cầu. *(Ghi chú truy vết 2026-12-05 — RTM §3 mục 10: trong MVP, nhu cầu này được đáp ứng qua hội thoại hỏi–đáp và các kiểm soát cá nhân hóa opt-in (FR-PRV-04/07); không xây dựng cơ chế điều khiển nhanh riêng theo từng yêu cầu.)*
 
 **BR-09 — Tùy chỉnh phạm vi thông tin:** Người dùng phải có thể yêu cầu AI chỉ dựa vào nội dung của trang hiện tại khi cần.
 
@@ -362,7 +362,7 @@ Các yêu cầu dưới đây mô tả năng lực và kết quả nghiệp vụ
 
 **BR-20 — Ghi nhớ ngữ cảnh:** Sản phẩm nên hỗ trợ ghi nhớ ngữ cảnh trao đổi và hỗ trợ tiếp tục quá trình đọc ở phiên sau, theo cấu hình và chính sách dữ liệu của người dùng.
 
-**BR-21 — Khôi phục vị trí đọc:** Sản phẩm nên hỗ trợ ghi nhớ vị trí đọc gần nhất khi phù hợp, tránh xung đột với chức năng có sẵn của website.
+**BR-21 — Khôi phục vị trí đọc:** Sản phẩm nên hỗ trợ ghi nhớ vị trí đọc gần nhất khi phù hợp, tránh xung đột với chức năng có sẵn của website. *(Ghi chú truy vết 2026-12-05 — RTM §3 mục 7: bị thay thế (superseded) bởi FR-CNT-07/08 + SYS-TRANS-01, vốn cấm tự khôi phục vị trí/ngữ cảnh đọc; không thuộc phạm vi MVP.)*
 
 ### **4.1.6 Cấu hình AI**
 
