@@ -1,0 +1,189 @@
+# Validation Checklist — 10 · Cross-Cutting — Shared States & Luồng dùng chung
+
+> **Phạm vi:** Các trạng thái và luồng áp cho TOÀN BỘ portal + extension: session restore, bfcache, auth lifecycle, offline/outbox, sync (single-writer, conflict, cursor), multi-account purge, loading/empty/error + i18n/theme/telemetry, MV3 lifecycle.
+>
+> **Cách test:** MỌI case đều chạy **trên giao diện FE** — người test thao tác trực tiếp trên portal / extension / 2 thiết bị và đối chiếu những gì **hiển thị** (splash, banner, toast, dialog, redirect...). Docs BE chỉ dùng làm căn cứ cho "Kỳ vọng" (FE phải hành xử thế nào), không test bằng cách gọi API hay inspect network.
+>
+> **Nguồn đối chiếu:**
+> - FE: `web-dashboard.md` §6 (shared web states) · `technical/auth-flow.md` · `technical/state-management.md` · `technical/i18n.md` · `known-issues.md` §7, §8, §10 · ADR-07/09/13/16 · FE-31
+> - BE: `endpoints.md` §2.5–2.6, §8 · `error-codes.md` §2.5, §2.7, §2.8, §3 — chỉ dùng để đối chiếu kỳ vọng "màn hình phải hiện gì", không gọi trực tiếp
+
+## Quy ước
+
+| Ký hiệu | Ý nghĩa |
+|---|---|
+| **Thao tác** | Bước người test thực hiện trên giao diện (mở tab nào, bấm gì, ngắt/bật mạng ở đâu, trên máy A hay máy B) |
+| **Kỳ vọng** | Điều phải hiển thị / xảy ra trên màn hình sau thao tác |
+| `- [ ]` | Case này **phải** được vai trò đó validate; tick `[x]` khi PASS |
+| *(ô trống)* | Vai trò không áp dụng |
+| ⚠︎ | Spec im lặng — cần owner chốt trước khi validate |
+
+**Vai trò:** SA = Solution Architect · OPS = DevOps · BA = Business Analyst · SEC = Security · DEV = Developer · QA = QA/Tester.
+**Taxonomy:** HP (luồng chính) · BD (biên/giới hạn) · ER (tình huống lỗi) · NET (mất mạng/sự cố hạ tầng) · SYNC (nhiều máy/thiết bị) · UI (trình bày) · SEC (bảo mật) · QA (khả kiểm).
+**Môi trường test:** 2 trình duyệt/thiết bị (máy A + máy B, sync) · 2 tài khoản (A, B — multi-account) · ngắt/bật mạng, throttle Slow 3G (DevTools network chỉ để cắt mạng, không inspect) · Redis stop (degraded) · DevTools console **chỉ dùng cho case SEC** (kiểm không còn token persist, không log PII).
+
+---
+
+# A. Auth lifecycle dùng chung
+
+## F01 · Session restore (splash)
+
+**Trace:** `web-dashboard.md` §6 — access token in-memory only; boot: hydrate refresh từ storage → kiểm tra phiên → render hoặc redirect `/login`.
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F01-C1 | **HP:** Đã đăng nhập trước đó → tắt hẳn trình duyệt → mở lại → gõ địa chỉ một protected route (vd `/dashboard`) → nhìn màn hình ngay lúc trang vừa vẽ | Splash hiện che toàn màn trong lúc khôi phục phiên → sau đó vào **thẳng** `/dashboard` với dữ liệu; KHÔNG nháy qua `/login` giữa chừng, không hiện khung dữ liệu trước khi xác thực xong | - [ ] | | | - [ ] | - [ ] | - [ ] | |
+| F01-C2 | **SEC:** Đăng nhập thành công → mở DevTools (Application → Local/Session Storage, IndexedDB; extension: kho lưu của extension) → rà hết các kho lưu trình duyệt | KHÔNG tìm thấy access token ở bất kỳ kho persist nào — token chỉ sống trong bộ nhớ phiên | | | | - [ ] | - [ ] | - [ ] | |
+| F01-C3 | **HP:** Tắt trình duyệt → mở lại tab portal với refresh token còn hợp lệ → bấm đồng hồ từ lúc splash hiện | Splash hiện tối đa ~2 giây rồi vào thẳng view; không kẹt splash, không xoay thêm nhịp nào lạ | | | | | - [ ] | - [ ] | Đo thời gian chuỗi khôi phục phiên + lấy profile |
+| F01-C4 | **ER:** Refresh token đã hết hạn (chờ quá hạn hoặc theo kịch bản test) → mở lại tab portal | Splash dứt điểm → chuyển về `/login` sạch; không loop về splash, không treo nửa-vẻ nửa-login | | | | | - [ ] | - [ ] | |
+| F01-C5 | **ER:** Trên máy B đổi mật khẩu (BE thu hồi phiên mọi thiết bị khác) → trên máy A mở lại tab portal | Máy A hiện thông báo trung tính yêu cầu đăng nhập lại → về `/login`; không tự thử lại vòng, không lộ lý do chi tiết | | | | - [ ] | - [ ] | - [ ] | |
+| F01-C6 | **NET:** Backend sập / ngắt mạng → mở lại tab portal | Banner offline hiện; splash đứng đúng thời gian giới hạn rồi báo dứt khoát — không spinner xoay vô hạn | | - [ ] | | | - [ ] | - [ ] | |
+| F01-C7 | **BD:** Mô phỏng dữ liệu hỏng: can thiệp giá trị refresh token trong kho lưu trình duyệt thành chuỗi có khoảng trắng/ký tự lạ → mở lại tab portal | App không crash — coi như hết hạn → về `/login` bình thường | | | | - [ ] | - [ ] | - [ ] | |
+| F01-C8 | **BD:** Đóng hết tab → mở cùng lúc 2 tab portal trên cùng máy (mỗi tab 1 protected route) với refresh còn hợp lệ | Cả 2 tab đều qua splash rồi vào đúng view với dữ liệu; không tab nào bị đá về `/login` | - [ ] | | | | - [ ] | - [ ] | Căn cứ rotation grace BE |
+| F01-C9 | **QA:** Bật throttle Slow 3G → mở tab portal → quan sát splash + skeleton | Skeleton không nhấp nháy chớp tắt, không layout shift khi dữ liệu về | | | | | - [ ] | - [ ] | |
+
+## F02 · bfcache & suspended states
+
+**Trace:** `web-dashboard.md` §6 — Back/Forward từ bfcache → re-check auth; phiên bị suspend bất kỳ đâu → purge + notice + login.
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F02-C1 | **HP:** Đang ở `/dashboard` → bấm link sang `/settings` → bấm **Back** của trình duyệt → tương tác ngay (bấm menu, mở bảng dữ liệu) | Trang trả về từ bfcache được kiểm tra phiên trước khi nhận tương tác; không hiện nội dung protected của phiên đã bị thu hồi, không hành vi "đã bấm mà không có gì xảy ra" do token chết | | | | - [ ] | - [ ] | - [ ] | |
+| F02-C2 | **ER:** Account A đang mở portal trên máy A; trên máy B (admin) suspend account A → về máy A bấm thao tác bất kỳ trong portal | KHÔNG tự gia hạn im lặng — dọn sạch dữ liệu phiên, hiện notice *"Your account has been suspended."* → redirect `/login` | | | | - [ ] | - [ ] | - [ ] | |
+| F02-C3 | **SEC:** Admin A đang mở `/admin` trên máy A; admin khác trên máy B suspend admin A → về máy A thao tác trong `/admin` | Như C2 (notice + về login) và thêm: toàn bộ trạng thái admin bị dọn sạch, không sót bảng/dữ liệu admin | | | | - [ ] | - [ ] | - [ ] | Trùng F01-C2 file 09 — chạy cả hai |
+| F02-C4 | **HP:** Đang ở route public (`/goodbye`, `/login`) → sang trang khác → bấm Back | Trang public hiện lại ngay lập tức; không chờ.auth check không cần, không render trùng 2 lớp | | | | | - [ ] | - [ ] | |
+| F02-C5 | **BD:** Để phiên hết hạn ĐÚNG lúc đang ở trang khác → bấm Back về protected route | Splash ngắn → hoặc tự khôi phục vào lại trang, hoặc về `/login` — cả hai đường đều dứt điểm, không treo | | | | | - [ ] | - [ ] | |
+| F02-C6 | **BD:** Account bị suspend (máy B thực hiện) → trên máy A cứ để tab portal mở YÊN không bấm gì (chờ polling nền chạy) | Vẫn tự dọn phiên + redirect về `/login`; không dồn nhiều toast/notice chồng chất | | | | | - [ ] | - [ ] | |
+| F02-C7 | **QA:** Để tab portal mở, cho laptop sleep >24h → đánh thức máy → tương tác tab | Auth re-check chạy đúng luồng (splash ngắn → vào lại trang hoặc về login), không còn UI stale cũ mèm | | | | | - [ ] | - [ ] | |
+
+## F03 · Refresh & logout lifecycle
+
+**Trace:** BE `POST /auth/refresh` (single-flight, rotation + grace), `POST /auth/logout` — hành vi Gia hạn phiên tạm thời không khả dụng / thu hồi phiên (`error-codes.md` §2.5).
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F03-C1 | **HP:** Dùng portal đến khi phiên sắp hết hạn → bấm tiếp 1 mục (vd mở `/highlights`) | Xoay/skeleton ngắn rồi danh sách hiện bình thường — user KHÔNG bị đá về login, không thấy lỗi; chỉ tình huống hết hạn phiên được tự gia hạn rồi thử lại, các tình huống phiên khác đều đưa về màn đăng nhập | - [ ] | | | | - [ ] | - [ ] | |
+| F03-C2 | **HP:** Phiên vừa hết hạn → bấm thật nhanh lần lượt nhiều mục (`/dashboard`, `/highlights`, `/conversations`, `/quiz`) gần như đồng thời | Chỉ MỘT nhịp khôi phục phiên chung (một splash/xoay duy nhất); sau đó TẤT CẢ các mục đều hiện dữ liệu — không mục nào kẹt lỗi, không bị đá về login | - [ ] | | | | - [ ] | - [ ] | Quan sát bằng UI, không inspect network |
+| F03-C3 | **ER:** Backend tạm bận không cho gia hạn phiên (mô phỏng degraded/Redis stop) → dùng portal khi phiên cần gia hạn | Màn hình không đăng xuất đột ngột — hệ thống tự thử lại tối đa 2 lần rồi MỚI yêu cầu đăng nhập lại; thông báo hiển thị đúng nhịp, không văng lỗi thô | | | - [ ] | | - [ ] | - [ ] | |
+| F03-C4 | **ER:** Ngắt mạng lúc phiên cần gia hạn → chờ đủ 2 lần thử thất bại → nhìn màn hình | Banner *"Session could not be renewed"* hiện → về `/login`; sau khi đăng nhập lại, draft + dữ liệu local vẫn còn nguyên | | | - [ ] | | - [ ] | - [ ] | |
+| F03-C5 | **HP:** Bấm Logout trong portal → quan sát tab hiện tại và các bề mặt khác đang mở | Về `/login` sạch; side panel extension và các tab khác cũng được đưa về trạng thái chưa đăng nhập; không sót cache/hàng đợi của phiên cũ (chi tiết purge xem F06/F07) | | | | | - [ ] | - [ ] | |
+| F03-C6 | **HP:** Đang đăng nhập cả web portal + extension cùng account → bấm Logout trên web → mở side panel extension | Side panel extension VẪN dùng được bình thường — logout web không thu hồi phiên extension; ngược lại logout trong extension không ảnh hưởng phiên web | - [ ] | | - [ ] | | - [ ] | - [ ] | |
+| F03-C7 | **BD:** Gửi 1 câu hỏi dài trong chat (AI đang trả lời dở) → bấm Logout ngay | Dòng trả lời dừng hẳn; phần đã có được lưu lại an toàn trong hội thoại; không còn luồng "ma" treo ngầm | | | | | - [ ] | - [ ] | |
+| F03-C8 | **BD:** Làm offline nhiều thay đổi (hàng đợi còn chờ) → chưa bật mạng → bấm Logout | ⚠︎ Hàng đợi bị xóa (mất có chủ đích) hay được gửi trước khi đăng xuất? Hành vi phải nhất quán — hiện trạng cần xác nhận; đề xuất xóa + cảnh báo user trước | | | - [ ] | | - [ ] | | ⚠︎ cần owner chốt |
+| F03-C9 | **BD:** Mở 2 tab portal → bấm Logout gần như đồng thời ở cả 2 | Cả 2 tab về `/login` sạch; không tab nào văng lỗi lạ, không thông báo lỗi lan qua tab kia | | | | | - [ ] | - [ ] | |
+| F03-C10 | **SEC:** Logout xong → mở DevTools console + kho lưu trình duyệt → thao tác thử vài mục portal | Không còn token nào nằm trong kho lưu hay in ra console; mọi thao tác sau logout chỉ đưa về `/login`, không hành vi nào còn dùng phiên cũ | | | | - [ ] | - [ ] | - [ ] | |
+| F03-C11 | **QA:** Mở 2 tab, phiên sắp hết hạn → tương tác cả 2 tab gần như đồng thời, lặp lại nhiều lần | Không tab nào rơi vào vòng splash/gia hạn vô hạn; cuối cùng mỗi tab hoặc vào được portal hoặc về `/login` — đều dứt điểm | | | | - [ ] | - [ ] | - [ ] | Kiểm race rotation |
+
+---
+
+# B. Offline, outbox & sync
+
+## F04 · Offline draft & anti-auto-retry
+
+**Trace:** `known-issues.md` §8 · quy tắc chung `error-codes.md` §3 (never silently auto-resubmit).
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F04-C1 | **HP:** Đang soạn câu hỏi trong khung chat → ngắt mạng → chờ vài giây → gõ tiếp | Bản nháp còn nguyên và VẪN sửa được; gõ tiếp vẫn tự lưu ngầm — không mất chữ, không ô soạn bị khóa | | | - [ ] | | - [ ] | - [ ] | |
+| F04-C2 | **HP:** Đang có draft trên 1 trang → đóng tab đó → mở lại bằng `Ctrl+Shift+T` (restore tab) | Draft hiện lại nguyên vẹn trong ô soạn như trước khi đóng tab | | | - [ ] | | - [ ] | - [ ] | Key draft theo URL trang |
+| F04-C3 | **HP:** Ngắt mạng → gõ câu trong chat (chưa gửi) → bật lại mạng → nhìn góc màn hình và khung chat | Toast xanh *"Internet connection restored"* hiện; KHÔNG BAO GIỜ câu hỏi tự gửi — user phải tự bấm Send | | | | | - [ ] | - [ ] | Bắt buộc |
+| F04-C4 | **HP:** Tạo vài nháp offline → đăng xuất → đăng nhập lại (cùng account) → mở lại các trang có nháp | Không có yêu cầu AI nào được tự gửi; các nháp vẫn chờ user chủ động bấm Send | | | | | - [ ] | - [ ] | |
+| F04-C5 | **BD:** Đang offline → nhìn khung soạn thảo → thử bấm Send | ⚠︎ Nút Send bị vô hiệu hóa hay cho bấm rồi báo lỗi? UX offline của composer phải được định nghĩa rõ — hiện trạng cần xác nhận | | | - [ ] | | - [ ] | | ⚠︎ cần owner chốt |
+| F04-C6 | **BD:** Mở 5 tab 5 trang khác nhau → gõ nháp khác nhau ở chat của từng tab → chuyển qua lại giữa các tab | Mỗi tab giữ đúng nháp của trang đó — không trộn lẫn, không nháp của tab A hiện ở tab B | | | | | - [ ] | - [ ] | |
+| F04-C7 | **BD:** Dán 1 câu hỏi rất dài (gần giới hạn) vào ô soạn → ngắt mạng → kiểm nháp → bật mạng → bấm Send khi nội dung vượt giới hạn máy chủ | Nháp lưu đủ, không bị cắt ngầm; khi gửi vượt giới hạn, màn hình hiện thông báo lỗi rõ ràng (422) — không lỗi mờ nhạt vô nghĩa | | | | | - [ ] | - [ ] | |
+| F04-C8 | **BD:** Tạo draft trên 1 trang → vào `/settings` thêm domain đó vào blacklist → quay lại trang → xóa khỏi blacklist → quay lại lần nữa | Khi bị blacklist: surface của extension chặn trên trang đó nhưng draft vẫn còn; sau khi gỡ blacklist: draft quay lại nguyên vẹn | | | - [ ] | | - [ ] | - [ ] | |
+| F04-C9 | **SYNC:** Tạo draft trên máy A → mở cùng trang trên máy B (cùng account) | Máy B KHÔNG có draft của máy A — nháp là của từng máy, không sync qua máy khác | - [ ] | | | | - [ ] | - [ ] | |
+| F04-C10 | **UI:** Ngắt mạng → lần lượt nhìn floating bubble / side panel extension và web portal | Cả các bề mặt đều thể hiện CÙNG một trạng thái offline (indicator/banner thống nhất, không chỗ hiện online chỗ hiện offline) | | | | | - [ ] | - [ ] | |
+
+## F05 · Outbox & single-writer sync
+
+**Trace:** ADR-07 (outbox tối đa 500, refuse-to-queue, flush theo đợt 100), ADR-16 (single-writer: Web Locks extension + BroadcastChannel web).
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F05-C1 | **HP:** Ngắt mạng máy A → lần lượt tạo highlight, sửa settings, bắt đầu hội thoại → bật lại mạng → chờ → mở máy B | Máy A đồng bộ trơn tru không lỗi; trên máy B các thay đổi xuất hiện ĐÚNG thứ tự đã thực hiện trên máy A | - [ ] | | - [ ] | | - [ ] | - [ ] | |
+| F05-C2 | **BD:** Offline, thao tác tạo/sửa hàng loạt tới mức đầy hàng đợi (500 — kịch bản stress QA) | Banner cảnh báo MẠNH hiện + từ chối nhận thêm thay đổi — KHÔNG âm thầm bỏ bớt cái cũ kiểu FIFO | | | - [ ] | | - [ ] | - [ ] | |
+| F05-C3 | **HP:** Trên cùng máy A, mở đồng thời side panel extension + tab web portal → thực hiện thay đổi ở một bên khi cả hai cùng hoạt động | Chỉ một bên đảm nhiệm việc đồng bộ — không thay đổi nào bị gửi trùng, không dồn dập cảnh báo conflict giả | - [ ] | | | | - [ ] | - [ ] | ADR-16 |
+| F05-C4 | **BD:** Đang flush hàng đợi → đóng đột ngột tab portal đang giữ việc đồng bộ → giữ bên kia mở | Bên còn lại tiếp quản và hoàn tất đồng bộ; không thay đổi nào bị bỏ rơi, không cần user làm gì thêm | | | | | - [ ] | - [ ] | |
+| F05-C5 | **ER:** Gây conflict cả đợt (2 máy offline cùng sửa nhiều mục rồi cùng bật mạng) → nhìn máy A | Hàng đợi tạm dừng, dialog conflict hiện để xử lý; xử lý xong phần còn lại tiếp tục được gửi — tất-cả-hoặc-không-có-gì nửa chừng, không mất dữ liệu lặng lẽ | | | | | - [ ] | - [ ] | |
+| F05-C6 | **ER:** Một thay đổi không hợp lệ nằm trong hàng đợi (mô phỏng dữ liệu hỏng) → bật mạng cho flush | Đúng thay đổi lỗi đó bị loại bỏ (có ghi nhận telemetry); các thay đổi khác vẫn đồng bộ được — hàng đợi KHÔNG kẹt vĩnh viễn | | | | | - [ ] | - [ ] | Poison message |
+| F05-C7 | **BD:** Offline, tạo >250 thay đổi (stress) → bật mạng → chờ đồng bộ xong → kiểm trên máy B | Đồng bộ qua nhiều đợt tuần tự; thứ tự giữ nguyên; không mục nào trùng lặp hay thiếu | | | | | - [ ] | - [ ] | |
+| F05-C8 | **NET:** Đang flush một hàng đợi lớn → ngắt mạng giữa chừng → bật lại mạng | Phần đã đồng bộ giữ nguyên, phần còn lại chờ và tiếp tục sau khi có mạng; trên máy B KHÔNG xuất hiện bản ghi trùng (không gửi lại phần đã xong) | | | | | - [ ] | - [ ] | |
+| F05-C9 | **SYNC:** Ngắt mạng CẢ máy A và máy B → cả 2 sửa cùng một highlight (khác nội dung) → bật mạng cả 2 | Luồng xử lý conflict (F06) chạy đúng — dialog diff hiện ra để user chọn giữ bản nào, không máy nào tự ghi đè máy kia | - [ ] | | | | - [ ] | - [ ] | |
+| F05-C10 | **SEC:** Làm vài thay đổi offline (hàng đợi có dữ liệu) → mở DevTools → xem IndexedDB vùng hàng đợi outbox | Các bản ghi chỉ chứa dữ liệu nghiệp vụ (highlight, settings...) — KHÔNG có token/credentials nào nằm trong đó | | | | - [ ] | - [ ] | - [ ] | |
+| F05-C11 | **QA:** Offline tạo ~100 thay đổi → bật mạng → trong lúc đồng bộ vẫn dùng portal bình thường (cuộn, mở trang) | Flush xong trong thời gian hợp lý; portal không giật khựng, không khóa UI trong lúc đồng bộ | | - [ ] | | | - [ ] | - [ ] | |
+
+## F06 · Conflict resolution & sync cursor
+
+**Trace:** ADR-13 (dialog diff side-by-side, tombstone-aware) · BE `POST /sync/pull` — cursor hết hạn >30 ngày, cursor không hợp lệ (`error-codes.md` §2.5).
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F06-C1 | **HP:** Gây conflict (2 máy sửa cùng mục) → trên máy A dialog diff hiện → lần 1 chọn "Keep local", lần 2 chọn "Accept cloud" | Dialog diff hiện 2 bản cạnh nhau; Keep local → bản máy A thắng; Accept cloud → bản đám mây thắng; không lần nào có ghi đè im lặng | - [ ] | | - [ ] | | - [ ] | - [ ] | |
+| F06-C2 | **HP:** Máy A xóa 1 highlight; máy B (offline) sửa highlight đó → bật mạng máy B | Mặc định HỦY bản sửa của máy B (có tùy chọn Recreate); highlight đã xóa KHÔNG sống lại, không áp sửa lên mục đã xóa | | | | | - [ ] | - [ ] | |
+| F06-C3 | **ER:** Để thiết bị không đồng bộ quá 30 ngày (mô phỏng chỉnh đồng hồ/kịch bản QA) → mở portal | App tự đồng bộ lại TOÀN BỘ từ đầu; sau resync: drafts, BYOK keys, hàng đợi thay đổi chờ gửi ĐỀU còn nguyên | | | | | - [ ] | - [ ] | |
+| F06-C4 | **ER:** Mô phỏng dữ liệu checkpoint đồng bộ bị hỏng / là dữ liệu của user khác → mở portal | App reset và kéo lại toàn bộ dữ liệu của đúng user hiện tại; KHÔNG hiển thị bất kỳ dữ liệu nào của user khác | | | | - [ ] | - [ ] | - [ ] | SYN-05 |
+| F06-C5 | **ER:** Máy A và máy B cùng sửa settings (vd đổi persona) gần như đồng thời → máy A bấm lưu sau | Máy A hiện dialog resolve RIÊNG cho settings (chọn bản nào thắng) — tách bạch với dialog conflict của sync, không đè lên nhau | | | | | - [ ] | - [ ] | |
+| F06-C6 | **HP:** Máy A đã đồng bộ sâu + có hàng đợi → logout account A → login account B cùng trình duyệt | Account B bắt đầu đồng bộ sạch như máy mới — KHÔNG tái dùng checkpoint của A, không nhận nháp/hàng đợi của A | | | | - [ ] | - [ ] | - [ ] | SYN-05 + known-issues §7 |
+| F06-C7 | **BD:** Gây 3 conflict cùng lúc (3 mục bị 2 máy sửa khác nhau) → mở portal | Dialog hiện LẦN LƯỢT từng conflict — xong cái này mới tới cái sau, không chồng 3 dialog cùng lúc | | | | | - [ ] | - [ ] | |
+| F06-C8 | **BD:** Khi dialog conflict đang mở cho 1 highlight → quay lại list xóa highlight đó → xử lý dialog | Xử lý sạch — không lỗi văng, không làm sống lại mục đã xóa (app kiểm tra lại trước khi áp kết quả) | | | | | - [ ] | - [ ] | |
+| F06-C9 | **BD:** Mô phỏng mốc thời gian: thiết bị đồng bộ lần cuối 29 ngày 23h → dùng portal; đẩy qua 30 ngày + 1 giây → dùng lại | Trước mốc: đồng bộ tăng trưởng bình thường; qua mốc: tự resync toàn bộ (giữ drafts/credentials/hàng đợi như C3) | | | | | - [ ] | - [ ] | |
+| F06-C10 | **SEC:** Chèn dữ liệu checkpoint của user A vào kho lưu máy của user B (mô phỏng trên máy test) → login B mở portal | App từ chối checkpoint lạ và tự kéo lại toàn bộ; màn hình không hiện chi tiết lỗi lộ dữ liệu; KHÔNG một dữ liệu nào của A hiển thị cho B | | | | - [ ] | - [ ] | - [ ] | SYN-05 |
+| F06-C11 | **QA:** Máy A và máy B (cùng account) cùng online, cả 2 sửa cùng highlight gần như đồng thời | Đúng 1 dialog conflict xuất hiện MỘT lần; sau khi resolve xong, cả 2 máy hiện cùng một nội dung nhất quán | - [ ] | | | | - [ ] | - [ ] | |
+
+---
+
+# C. Trạng thái UI & vòng đời dùng chung
+
+## F07 · Multi-account isolation & purge
+
+**Trace:** `known-issues.md` §7 — logout purge + broadcast tới mọi context + dừng request đang chạy.
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F07-C1 | **SEC:** Account A: tạo draft, highlight, thay đổi settings, thay đổi offline → logout → login account B trên cùng trình duyệt → lần lượt mở chat, highlights, settings | B KHÔNG thấy bất kỳ draft/cache/hàng đợi/cursor nào của A; portal của B sạch như lần đầu sử dụng | | | | - [ ] | - [ ] | - [ ] | |
+| F07-C2 | **HP:** Đang mở đồng thời tab web portal + side panel extension → bấm Logout ở một nơi | TẤT CẢ các bề mặt cùng lúc về màn login/trạng thái chưa đăng nhập; các request đang chạy bị dừng; không bề mặt nào còn treo dữ liệu cũ | | | | | - [ ] | - [ ] | |
+| F07-C3 | **SEC:** Mở 2 tab portal (tab 1 đang xem dữ liệu của A) → ở tab 2 logout account A → login account B ở tab 2 → quay lại tab 1 | Tab 1 tự nhận biết phiên đã đổi → về `/login`, không còn hiển thị dữ liệu của A | | | | - [ ] | - [ ] | - [ ] | |
+| F07-C4 | **BD:** Account A bị suspend giữa phiên (máy khác thực hiện) → logout A → login B → mở lại trang đang đọc với extension | Không còn "ghost state" của A (popover highlight, hint chips cũ) trên tab đọc — mọi bề mặt thuộc về B mới | | | | | - [ ] | - [ ] | |
+| F07-C5 | **BD:** Account A đang nhận câu trả lời AI stream trong chat → logout → login B ngay | Stream cũ dừng hẳn; hội thoại của A được lưu trọn an toàn (kiểm khi login lại A ở lần test khác); khung chat của B sạch | | | | | - [ ] | - [ ] | |
+| F07-C6 | **QA:** Đăng xuất/đăng nhập luân phiên A→B→A→B đủ 5 vòng, mỗi vòng mở vài trang portal | Mỗi vòng portal phản hồi như mới — không chậm dần, không dữ liệu lẫn nhau, không hành vi lạ tích tụ theo số vòng | | | | | - [ ] | - [ ] | |
+
+## F08 · Loading / empty / error / i18n / theme / telemetry
+
+**Trace:** `web-dashboard.md` §6 · FE-31 telemetry · `technical/i18n.md`.
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F08-C1 | **HP:** Dùng cửa sổ ẩn danh mới (cache lạnh) → login → lần lượt mở `/dashboard`, `/highlights`, `/conversations`, `/settings`, `/admin` | Mỗi view hiện skeleton shimmer trong lúc tải lần đầu — không ô trắng trống, không hiện số 0/placeholder rỗng tự chế | | | | | - [ ] | - [ ] | |
+| F08-C2 | **ER:** Gây một lỗi chưa từng được map (kịch bản QA — hệ thống sự cố trả lỗi lạ) → nhìn màn hình | Banner lỗi chung + mô tả gốc hiển thị; portal không crash, KHÔNG tự thử lại vô hạn | - [ ] | - [ ] | | | - [ ] | - [ ] | |
+| F08-C3 | **SEC:** Thao tác hết các luồng chính (login, gửi câu hỏi AI, gặp lỗi) → mở DevTools console ở các trạng thái đó | Console KHÔNG in ra token, API key, thông tin cá nhân hay nội dung prompt; không exception lạ văng ra | | | | - [ ] | - [ ] | - [ ] | |
+| F08-C4 | **HP:** Vào `/preferences` → đổi theme đen ↔ trắng; đổi ngôn ngữ vi ↔ en → đi hết các trang chính | Mọi bề mặt đổi theme/ngôn ngữ tức thì và đồng nhất; không sót ô chữ chưa dịch, không lộ key i18n thô | | | - [ ] | | - [ ] | - [ ] | |
+| F08-C5 | **UI:** Dùng bàn phím (Tab/Shift+Tab/Esc) đi qua các dialog (confirm xóa, dialog conflict); bật screen reader ở vùng chat khi AI đang trả lời | Focus bị giữ trong dialog (trap), Esc đóng được; vùng streaming thông báo thay đổi theo kiểu polite; focus không rơi ra ngoài | | | - [ ] | | - [ ] | - [ ] | |
+| F08-C6 | **BD:** Gây 2 lỗi hiển thị cùng lúc (vd vừa mất mạng vừa gặp lỗi xử lý) → nhìn vùng banner | 2 banner xếp theo thứ tự ưu tiên rõ ràng; đóng 1 cái thì cái kia còn nguyên, không mất cả hai | | | | | - [ ] | - [ ] | |
+| F08-C7 | **BD:** Để 1 banner lỗi đang hiện → vào `/preferences` đổi ngôn ngữ vi ↔ en → quay lại nhìn banner | Banner hiển thị đúng NGÔN NGỮ MỚI ngay lập tức — không giữ bản dịch cũ | | | - [ ] | | - [ ] | - [ ] | |
+| F08-C8 | **BD:** Ngắt mạng → dùng portal gây vài sự kiện (mở trang, gặp lỗi) → bật lại mạng → quan sát | ⚠︎ Sự kiện được giữ lại chờ gửi hay bị bỏ? Phải chốt; quan sát thấy KHÔNG có retry dồn dập/kẹt khi có mạng lại | | - [ ] | | | - [ ] | | ⚠︎ cần owner chốt |
+| F08-C9 | **QA:** Chạy quét Lighthouse/kiểm a11y trên 5 trang chính sau mỗi đợt thay đổi UI | Không suy giảm contrast; thứ tự tab hợp lý qua các trang; không cảnh báo a11y nghiêm trọng mới xuất hiện | | | - [ ] | | - [ ] | - [ ] | |
+
+## F09 · MV3 lifecycle dùng chung (extension)
+
+**Trace:** `known-issues.md` §10.3 — reading history gửi qua service worker; boot retry queue.
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F09-C1 | **HP:** Đọc xong 1 bài → ngay lúc đó extension bị update/reload (MV3 có thể giết service worker bất kỳ lúc nào) → đọc tiếp trang khác → mở `/dashboard` xem lịch sử | KHÔNG hiện lỗi gì cho user; các lượt đọc chưa gửi được gửi bù sau khi extension chạy lại; hỏng tối đa đúng 1 lượt đọc giữa chừng | | | - [ ] | | - [ ] | - [ ] | |
+| F09-C2 | **ER:** Chuyển trang cực nhanh/dày đặc tới mức hệ thống giới hạn tần suất (kịch bản stress) | KHÔNG vòng lặp thử lại vô hạn; extension ghi nhận và bỏ qua êm — không toast/alert làm phiền user | | - [ ] | | | - [ ] | - [ ] | |
+| F09-C3 | **BD:** Mở/đi qua 100 trang trong 1 phút (stress service worker) → mở `/dashboard` xem lịch sử | Các lượt đọc được ghi ĐỦ, không trùng bản ghi; extension không giật lag, không ngắt quãng trải nghiệm đọc | | | | | - [ ] | - [ ] | Stress SW |
+| F09-C4 | **BD:** Mới cài extension (chưa login) → đọc vài trang → login extension → mở `/dashboard` | Các lượt đọc trước login được giữ chờ (không mất êm, không gửi khi chưa có phiên); sau login xuất hiện trong lịch sử | | | | | - [ ] | - [ ] | |
+| F09-C5 | **NET:** Ngắt mạng → đọc vài trang → bật lại mạng → mở `/dashboard` | Các lượt đọc lúc offline được ghi chờ và xuất hiện trong lịch sử sau khi có mạng; KHÔNG alert/popup nào làm phiền | | | | | - [ ] | - [ ] | |
+| F09-C6 | **SEC:** Đọc 1 trang có nội dung riêng tư nhạy cảm → mở DevTools console của extension/service worker + xem dữ liệu hiển thị trong lịch sử | Chỉ URL/metadata được ghi — KHÔNG có nội dung văn bản trang nào xuất hiện trong dữ liệu gửi đi hay trong lịch sử | | | | - [ ] | - [ ] | - [ ] | |
+
+---
+
+## Tổng kết file
+
+- 9 chức năng · **80 case** (A: 27 · B: 32 · C: 21).
+- Đây là "hợp đồng chung" mà mọi file khu vực tham chiếu — validate trước khi vào từng trang (README §5).
+- Case cần owner chốt: F03-C8, F04-C5, F08-C8.
+- Điểm rủi ro validate cao nhất: F05 (single-writer + outbox full + poison message), F06 (conflict/tombstone/cursor), F02 (bfcache), F03-C11 (rotation race).
+- Môi trường test: 2 trình duyệt/thiết bị (máy A + máy B), 2 tài khoản (A/B), Redis stop cho case degraded, ngắt/bật mạng + throttle Slow 3G.
+- Mọi case đều thực hiện được bằng thao tác trên giao diện; không case nào yêu cầu gọi API hay inspect network làm phương pháp chính (DevTools chỉ dùng trong case SEC và để cắt mạng).

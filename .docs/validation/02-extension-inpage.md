@@ -1,0 +1,402 @@
+# Validation Checklist — 02 · Extension In-Page Content Script
+
+> **Phạm vi:** Toàn bộ UI nhúng trên trang web đang đọc: domain gate, floating action bubble (5 action), toast kết quả, highlight popover, hint chips (dwell + gaze), chat surface 2 chế độ, session theo URL, preflight dữ liệu nhạy cảm, message feed SSE, quiz trong chat, quản lý hội thoại tối giản, shared error states.
+>
+> **Cách test:** MỌI case đều chạy **trên giao diện FE** — người test thao tác trực tiếp trên trang đang đọc (bôi đen, bấm bubble/chip, mở khung chat, gõ câu hỏi, bấm thumbs…) và đối chiếu những gì **hiển thị**. Mã lỗi BE chỉ xuất hiện ở dạng "khi hệ thống trả lỗi X, màn hình hiện Y" hoặc trong Trace/Ghi chú — không test bằng cách gọi API. DevTools console chỉ dùng cho case SEC kiểm log lộ token.
+>
+> **Nguồn đối chiếu:**
+> - FE: `ReadHead-FE/.docs/ui/extension-surfaces.md` §3 (content script), §4 (session chat), §4.6 (shared states) — tên nút, bố cục, hành vi hiển thị
+> - FE: `known-issues.md` §1–§10 · `architecture/decisions.md` ADR-03/05/08/09/10/11/12/14/15/19/20 · `api/sse-streaming.md`
+> - BE: `ReadHead-BE/.docs/api/error-codes.md` — registry + Error→Client Action Matrix §3 (chỉ làm căn cứ kỳ vọng hiển thị)
+
+## Quy ước
+
+| Ký hiệu | Ý nghĩa |
+|---|---|
+| **Thao tác trên FE** | Bước người test thực hiện trên giao diện extension (trang đang đọc, bôi đen, bấm nút, gõ câu hỏi…) |
+| **Kỳ vọng hiển thị** | Điều phải hiển thị / xảy ra trên màn hình sau thao tác (ngôn ngữ UI, không ngôn ngữ contract) |
+| `- [ ]` | Case này **phải** được vai trò đó validate; tick `[x]` khi PASS |
+| *(ô trống)* | Vai trò không áp dụng |
+| ⚠︎ | Spec im lặng — cần owner chốt trước khi validate |
+
+**Vai trò:** SA = Solution Architect · OPS = DevOps · BA = Business Analyst · SEC = Security · DEV = Developer · QA = QA/Tester.
+**Taxonomy:** HP (luồng chính) · BD (biên/giới hạn) · ER (tình huống lỗi) · NET (mất mạng/sự cố hạ tầng) · SYNC (nhiều máy/thiết bị) · UI (trình bày) · SEC (bảo mật) · QA (khả kiểm).
+
+---
+
+# A. Nền tảng hiển thị & lifecycle
+
+## F01 · Domain gate & privacy blacklist
+
+**Trace:** FE `extension-surfaces.md` §3.1 · BE `400 DOMAIN_BLOCKED_BY_PRIVACY` (`error-codes.md` §2.4 — không bypass được).
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F01-C1 | **HP:** Mở 1 trang web thuộc privacy blacklist → quan sát toàn bộ trang, thử bôi đen và mở chat | Không surface nào hiện (bubble, chip, popover, toast); chat surface ở trạng thái blocked *"ReadHead is disabled on this domain (Privacy Blacklist)"* | | | - [ ] | - [ ] | - [ ] | - [ ] | |
+| F01-C2 | **HP:** Mở trang chứa iframe khác origin → bôi đen/thao tác trong iframe đó | Gate đánh giá theo origin **từng frame** — iframe bị gate riêng đúng theo blacklist, không vay origin trang mẹ | - [ ] | | | - [ ] | - [ ] | - [ ] | |
+| F01-C3 | **HP:** Trên web portal thêm domain đang mở vào blacklist → quay lại tab đó ngay không refresh | Bubble/chip/popover/toast trên tab biến mất **ngay lập tức** — re-evaluate không chờ navigation | | | - [ ] | | - [ ] | - [ ] | |
+| F01-C4 | **ER:** Trên trang bị chặn, tìm mọi chỗ trên màn hình để tiếp tục dùng ReadHead | Không có nút/inline override nào hiện (khác trường hợp dữ liệu nhạy cảm có nút Override) — màn hình giữ trạng thái blocked | | | | - [ ] | - [ ] | - [ ] | `error-codes.md` §2.4 |
+| F01-C5 | **BD:** Vào lần lượt các sub-domain của domain có wildcard `*.bank.com` (`a.bank.com`, `x.y.bank.com`) và 1 domain cùng tên cấu hình không wildcard | Mọi sub-domain đều bị chặn; domain không wildcard chỉ match exact — không bị lây sang nhau | | | | - [ ] | - [ ] | - [ ] | |
+| F01-C6 | **BD:** Vào 4 biến thể cùng domain: có port (`localhost:3000`), http vs https, có/không `www.` | Gate match nhất quán theo quy tắc đã định trên cả 4 biến thể — không biến thể lọt bất thường | | | | - [ ] | - [ ] | - [ ] | ⚠︎ spec chưa định nghĩa normalization — chốt |
+| F01-C7 | **BD:** Blacklist đã đủ 100 mục trên web portal → bấm thêm mục thứ 101 | Thêm bị từ chối với thông báo rõ ràng trên portal; gate trên extension không đổi | | | - [ ] | | - [ ] | - [ ] | Giới hạn §4.3 |
+| F01-C8 | **BD:** Xóa domain khỏi blacklist trên web portal trong khi tab trang đó đang mở | Surfaces **quay lại ngay** trên tab đó, không cần reload | | | - [ ] | | - [ ] | - [ ] | |
+| F01-C9 | **SYNC:** Máy A thêm domain vào blacklist → máy B (cùng account) mở trang đó sau sync | Máy B áp dụng gate ngay — surfaces ẩn đúng trên B | - [ ] | | | | - [ ] | - [ ] | |
+| F01-C10 | **NET:** Ngắt mạng → vào 1 trang trong blacklist khi extension không tải được settings | ⚠︎ Hành vi gate offline: dùng cache cuối hay chặn? Mặc định đề xuất fail-safe dùng cache — hiện trạng cần xác nhận | | | | - [ ] | - [ ] | | |
+| F01-C11 | **UI:** Đổi ngôn ngữ vi↔en + dark mode trên web portal → mở chat surface trên trang blocked | Thông báo blocked hiển thị đúng cả 2 ngôn ngữ và cả 2 mode | | | - [ ] | | - [ ] | - [ ] | |
+| F01-C12 | **SEC:** Thử các biến thể lách gate: subdomain trá hình (`evil.bank.com.evil.io`), IDN homograph, viết hoa domain | Không biến thể nào lọt qua wildcard sai — surfaces vẫn bị chặn đúng như domain gốc | | | | - [ ] | - [ ] | - [ ] | SEC bắt buộc |
+| F01-C13 | **QA:** Trên trang blacklist, gạt master switch TẮT→BẬT từ popup → nhìn trang | Vẫn blocked — không nhấp nháy surface hiện lên rồi ẩn | | | | | - [ ] | - [ ] | |
+
+## F02 · SPA navigation & URL change
+
+**Trace:** FE `known-issues.md` §1 · `extension-surfaces.md` §3.1, §4.1.
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F02-C1 | **HP:** Trên 1 SPA (vd Medium), bấm link nội bộ điều hướng sang bài khác | Bubble/toast đang mở tự dismiss; context trang cũ bị bỏ; session đọc mới cho trang mới | - [ ] | | | | - [ ] | - [ ] | |
+| F02-C2 | **HP:** Ngay sau khi SPA đổi URL, bôi đen/bấm action AI trên trang mới | Trả lời dựa trên nội dung trang mới — không dính context trang cũ | | | | - [ ] | - [ ] | - [ ] | |
+| F02-C3 | **HP:** SPA đổi URL → mở danh sách hội thoại của tab và web portal tra cứu URL cũ | Trang mới có session mới; hội thoại của URL cũ vẫn tra cứu được từ Quản lý Conversations trên web | | | - [ ] | | - [ ] | - [ ] | |
+| F02-C4 | **BD:** Trên 1 bài SPA, bấm link anchor chỉ đổi `#section` | ⚠︎ Chốt hành vi: có tính là đổi URL không (nếu có → session mới sẽ đắt); hiện trạng cần xác nhận | | | - [ ] | | - [ ] | | |
+| F02-C5 | **BD:** Trên cùng path SPA, đổi query-string (`?page=2`) | ⚠︎ Chốt coi là trang mới hay cùng trang — hiện trạng cần xác nhận | | | - [ ] | | - [ ] | | |
+| F02-C6 | **BD:** Đang có trả lời stream dở → điều hướng SPA sang trang khác | Câu trả lời tiếp tục chạy hết và lưu vào hội thoại của tab nguồn (ADR-15) — không hụt | | | | | - [ ] | - [ ] | |
+| F02-C7 | **BD:** Điều hướng nhanh 3 trang liên tiếp trong ~5 giây | Chỉ session trang cuối sống — không tích tụ rác bubble/timer chồng, trang không giật | | | | | - [ ] | - [ ] | |
+| F02-C8 | **SYNC:** Đổi URL khi có dữ liệu đang chờ sync → đối chiếu danh sách sync trên web portal | Bản ghi giữ đúng trang nơi phát sinh — không bị gán nhầm trang mới | | | | | - [ ] | - [ ] | |
+| F02-C9 | **QA:** Lặp thao tác điều hướng trên 3 SPA thật: Medium/Substack/GitHub Wiki | Đổi URL đều được bắt trên mọi trang: bubble/toast dismiss, session mới đúng từng bài (`known-issues.md` §1) | | | | | - [ ] | - [ ] | |
+| F02-C10 | **QA:** Bấm Back/Forward trình duyệt trên SPA | Quay lại trang cũ → nội dung extract lại đúng, không dùng cache cũ sai lệch | | | | | - [ ] | - [ ] | |
+
+## F03 · Extension context invalidated (update/reload)
+
+**Trace:** FE `known-issues.md` §10.1–10.2 · FE-06 banner.
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F03-C1 | **HP:** Update/reload extension (chrome://extensions) khi trang đang mở → nhìn tab | Banner *"ReadHead was updated — reload this page"* xuất hiện; không crash, không treo | | | | | - [ ] | - [ ] | |
+| F03-C2 | **HP:** Đang bật kiểu chữ re-render (bionic/OpenDyslexic) → update extension → nhìn trang | Text gốc được phục hồi sạch trước khi inject mới — không double-bold, nút undo vẫn hoạt động | - [ ] | | | | - [ ] | - [ ] | §10.2 |
+| F03-C3 | **HP:** Gõ dở câu hỏi → update extension → mở lại chat surface | Bản nháp còn nguyên trong composer như trước khi update | | | - [ ] | | - [ ] | - [ ] | |
+| F03-C4 | **BD:** Có highlight `<mark>` trên trang lúc update → reload trang + extension → mở popover | ⚠︎ Mark mồ côi được re-attach hay hiện muted? Chốt theo FE-19 behavior — hiện trạng cần xác nhận | | | - [ ] | | - [ ] | | |
+| F03-C5 | **BD:** Update extension giữa lúc stream đang chạy → reload page → mở chat surface | Stream chết không cứu được; partial text + draft giữ read-only, có nút retry thủ công | | | | | - [ ] | - [ ] | |
+| F03-C6 | **NET:** Ngắt mạng → update extension → nhìn banner trên tab | Banner vẫn hiện; không báo lỗi mạng, không thao tác gửi gì ra ngoài | | | | | - [ ] | - [ ] | |
+| F03-C7 | **SEC:** Update extension làm thay đổi quyền → thao tác từ tab gắn context cũ | Không chấp nhận handoff từ context chết — surfaces yêu cầu reload đúng, không nhận trạng thái cũ | | | | - [ ] | - [ ] | | |
+| F03-C8 | **QA:** Reload extension 3 lần liên tiếp trên cùng tab (reload trang giữa các lần) | Self-heal chạy mỗi lần nhưng DOM không tích tụ marker rác, không trùng lớp UI | | | | | - [ ] | - [ ] | |
+
+## F04 · Floating Action Bubble (bôi đen)
+
+**Trace:** FE `extension-surfaces.md` §3.2 — đúng 5 action: Explain, Summarize, Translate, Ask AI, Highlight; `simplify` KHÔNG có trên bubble.
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F04-C1 | **HP:** Bôi đen 1 đoạn văn bản thường trên bài viết | Bubble hiện cạnh selection, đủ đúng 5 action theo thứ tự: Explain, Summarize, Translate, Ask AI, Highlight — không có Simplify | | | - [ ] | | - [ ] | - [ ] | |
+| F04-C2 | **BD:** Bôi đen đoạn > 10.000 byte (copy cả trang dài) rồi bấm 1 action | Warning chip rõ ràng báo đoạn bị cắt; chỉ phần 10.000 byte đầu được dùng | | | | | - [ ] | - [ ] | |
+| F04-C3 | **BD:** Bôi đen đoạn đúng 10.000 byte (biên) rồi bấm action | Không warning, không cắt — chạy bình thường | | | | | - [ ] | - [ ] | |
+| F04-C4 | **BD:** Bôi đen text trong ô `<input>`/`<textarea>`/contenteditable (vd ô comment) | Bubble không hiện | | | | | - [ ] | - [ ] | |
+| F04-C5 | **BD:** Bôi đen lần lượt trong iframe cùng-process, iframe cross-origin, iframe bị cô lập | Same-process hoạt động; cross-origin đi qua gate; iframe cô lập hiện tooltip hướng dẫn *"This reading section is in an isolated frame…"* (`known-issues.md` §9) | - [ ] | | | | - [ ] | - [ ] | |
+| F04-C6 | **BD:** Double-click chọn 1 từ | Bubble không mở | | | | | - [ ] | - [ ] | |
+| F04-C7 | **BD:** Mở 1 file PDF trong tab → bôi đen | Không bubble — PDF dùng path riêng (file 03) | - [ ] | | | | - [ ] | - [ ] | |
+| F04-C8 | **BD:** Bôi đen text của 1 liên kết / nút trên trang | Bubble hoạt động bình thường | | | | | - [ ] | - [ ] | |
+| F04-C9 | **BD:** Kéo selection từ heading xuống paragraph rồi list (qua nhiều node) | Action xử lý text đúng thứ tự đọc — không lẫn rác tag | | | | | - [ ] | - [ ] | |
+| F04-C10 | **BD:** Bôi đen đoạn chứa emoji / tiếng Ả Rập-Do Thái (RTL) / CJK rồi bấm action | Kết quả giữ nguyên unicode, không lỗi ký tự | | | | | - [ ] | - [ ] | |
+| F04-C11 | **BD:** Bôi đen đoạn chứa NUL/ký tự invalid Unicode rồi bấm action | Khi hệ thống trả lỗi `422 VALIDATION_ERROR`, màn hình hiện thông báo lỗi đúng, UI không crash | | | | | - [ ] | - [ ] | `error-codes.md` §2.2 |
+| F04-C12 | **NET:** Ngắt mạng → bôi đen → lần lượt bấm Highlight và Explain | Highlight hiện toast lỗi offline; Explain không gửi — cả hai thông báo offline rõ ràng | | | - [ ] | | - [ ] | - [ ] | |
+| F04-C13 | **SEC:** Bôi đen trên trang có script riêng của trang chủ; style trang cố tình phá vùng bubble | Bubble nằm trong Shadow DOM closed — trang không đọc/can thiệp được DOM bubble, style host không phá bubble (ADR-03) | - [ ] | | | - [ ] | - [ ] | - [ ] | |
+| F04-C14 | **UI:** Mở bubble bằng bôi đen → điều hướng SPA đổi URL | Bubble tự dismiss | | | | | - [ ] | - [ ] | |
+| F04-C15 | **UI:** Mở bubble → cuộn trang cho selection trôi khỏi màn hình | ⚠︎ Bubble theo anchor hay ẩn? Chốt + test — hiện trạng cần xác nhận | | | - [ ] | | - [ ] | | |
+| F04-C16 | **QA:** Bôi đen trên 5 trang mẫu khác nhau (blog, docs, forum, news, trang tiếng Việt) | Bubble luôn hiện đúng vị trí gần selection trên mọi trang | | | | | - [ ] | - [ ] | |
+
+## F05 · Toast kết quả nút nhanh (Explain / Summarize / Translate)
+
+**Trace:** FE `extension-surfaces.md` §3.3 — toast render 1 lần, kết quả luôn lưu vào session chat của trang.
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F05-C1 | **HP:** Bôi đen → lần lượt bấm Explain / Summarize / Translate | Toast hiện góc màn hình với progress khi đang stream; hoàn tất render Markdown/KaTeX đẹp | | | - [ ] | | - [ ] | - [ ] | |
+| F05-C2 | **HP:** Bấm 2 action khác nhau liên tiếp | Tối đa 1 toast cùng lúc — toast mới thay toast cũ, không xếp chồng | | | | | - [ ] | - [ ] | |
+| F05-C3 | **HP:** Bấm nút đóng toast / cuộn trang cho toast khuất | Toast ẩn nhưng stream không hủy — câu trả lời vẫn chạy hết và lưu vào session chat | - [ ] | | | | - [ ] | - [ ] | |
+| F05-C4 | **HP:** Bấm nút **"Xem trong hội thoại"** trên toast | Chat surface mở đúng session, kết quả vừa rồi nằm trong đó như một turn bình thường | - [ ] | | - [ ] | | - [ ] | - [ ] | |
+| F05-C5 | **HP:** Bấm thumbs trên toast | Feedback gửi được, hành vi giống thumbs trong chat (F15) | | | | | - [ ] | - [ ] | |
+| F05-C6 | **HP:** Bôi đen → bấm **Ask AI** | KHÔNG có toast — chat surface mở với đoạn bôi đen làm context, composer chờ gõ câu hỏi | | | - [ ] | | - [ ] | - [ ] | |
+| F05-C7 | **HP:** Đặt ngôn ngữ dịch trên web portal settings → bấm Translate | Bản dịch theo đúng `target_language` đã đặt, kèm giải thích ngữ nghĩa theo ngữ cảnh | | | | | - [ ] | - [ ] | |
+| F05-C8 | **ER:** Đặt target_language ngoài 8 ngôn ngữ hỗ trợ → bấm Translate | Khi hệ thống trả lỗi `400 UNSUPPORTED_LANGUAGE`, màn hình hiện thông báo + đường dẫn mở settings | | | | | - [ ] | - [ ] | `error-codes.md` §2.2 |
+| F05-C9 | **ER:** Gỡ key active trên web portal → bấm Explain | Badge "chưa có key" hiện + deep-link mở settings web portal | | | | | - [ ] | - [ ] | |
+| F05-C10 | **ER:** Bấm Explain, stream fail giữa chừng (toast báo lỗi) | Toast hiển thị trạng thái fail + giữ phần text đã stream; khi hệ thống trả `PERSISTENCE_FAILED`, turn hiện nhãn "Chưa lưu" | | | | | - [ ] | - [ ] | |
+| F05-C11 | **NET:** Ngắt mạng giữa lúc toast đang stream | Sau watchdog 30s, badge "bị gián đoạn" hiện; draft giữ nguyên; user bấm Retry thủ công | | | | | - [ ] | - [ ] | |
+| F05-C12 | **SYNC:** Chạy Explain trên máy A → mở session chat cùng trang trên máy B | Turn đó hiện trong session chat của máy B sau sync | - [ ] | | | | - [ ] | - [ ] | |
+| F05-C13 | **UI:** Bấm Explain 2 lần liên tiếp (toast 1 còn hiện) | Toast thứ 2 thay toast thứ 1 — không render 2 lớp chồng nhau | | | | | - [ ] | - [ ] | |
+| F05-C14 | **UI:** Bấm action khi bubble/popover đang mở, viewport nhỏ | Toast không đè lên bubble/popover; vị trí co giãn theo viewport | | | - [ ] | | - [ ] | - [ ] | |
+| F05-C15 | **SEC:** Bấm action khiến câu trả lời AI chứa payload `<script>`/`onerror=` → nhìn toast | Toast render Markdown/KaTeX ở chế độ không tin tưởng — payload không execute | | | | - [ ] | - [ ] | - [ ] | XSS từ model output |
+| F05-C16 | **QA:** Bấm Summarize cho 1 bài 5000 từ | Progress hiển thị liên tục từ lúc đầu-token, không treo; thời gian phản hồi hợp lý | | - [ ] | | | - [ ] | - [ ] | |
+
+## F06 · Highlight tạo mới + Popover
+
+**Trace:** FE `extension-surfaces.md` §3.4 · BE `POST /reading/highlights` (201), `PATCH/DELETE /reading/highlights/{id}`, `422` giới hạn 200/trang, `409 SYNC_CONFLICT`, `404 HIGHLIGHT_NOT_FOUND`.
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F06-C1 | **HP:** Bôi đen → bấm **Highlight** trên bubble | Đoạn được gắn màu `<mark>` sau khi hệ thống confirm; popover mở/edit được ngay | - [ ] | | | - [ ] | - [ ] | - [ ] | |
+| F06-C2 | **HP:** Bấm mark → popover đổi màu (trong 4 màu chuẩn) + gõ user_note | Màu/note áp dụng ngay trên trang (optimistic) — không phải chờ | | | | | - [ ] | - [ ] | |
+| F06-C3 | **HP:** Popover → bấm Delete → confirm | Mark biến mất khỏi trang ngay; việc xóa lan sang thiết bị khác qua sync | | | | | - [ ] | - [ ] | |
+| F06-C4 | **ER:** Ngắt mạng → bấm Highlight | Toast lỗi hiện; KHÔNG có hàng đợi gửi lại, KHÔNG xuất hiện `<mark>` "ma" chưa confirm (ADR-07) | | | | | - [ ] | - [ ] | |
+| F06-C5 | **ER:** Sửa cùng 1 highlight trên máy A và máy B → mở popover trên máy về sau | Khi hệ thống trả `409 SYNC_CONFLICT`, conflict modal chuẩn (ADR-13) hiện: Keep local / Accept cloud | - [ ] | | | | - [ ] | - [ ] | |
+| F06-C6 | **ER:** Xóa highlight từ web portal trên 1 máy → mở popover highlight đó trên máy khác | Khi hệ thống trả `404 HIGHLIGHT_NOT_FOUND` (đã tombstone ở máy khác), highlight remove khỏi trang + toast, không crash | | | | | - [ ] | - [ ] | |
+| F06-C7 | **ER:** Tạo highlight thứ 201 trên cùng 1 trang (đã đủ 200) | Tạo bị từ chối với thông báo lỗi; khi còn gần 200, counter warning hiện | | | | | - [ ] | - [ ] | |
+| F06-C8 | **BD:** Gõ note rất dài (vượt giới hạn BE) vào ô note popover | Khi hệ thống trả `422`, thông báo chỉ đúng vào ô note; note chứa emoji/RTL lưu đúng | | | | | - [ ] | - [ ] | ⚠︎ xác nhận max length note từ BE schema |
+| F06-C9 | **BD:** Xóa trắng ô note trong popover → lưu | Note bị xóa sạch; màu highlight KHÔNG bao giờ bị reset thành rỗng | | | | | - [ ] | - [ ] | |
+| F06-C10 | **BD:** Sau khi SPA sửa nội dung làm đoạn highlight mất khỏi trang → mở popover mark đó | Trạng thái "highlight no longer on page": hiển thị muted, vẫn edit/delete + nút Open page | | | - [ ] | | - [ ] | - [ ] | |
+| F06-C11 | **BD:** Bôi đen đè lên vùng đã có mark cũ → Highlight | Merge không làm hỏng DOM, text gốc không mất | | | | | - [ ] | - [ ] | |
+| F06-C12 | **BD:** Bôi đen hoàn toàn trong vùng đã được mark toàn phần | Hành vi hợp lý — không mark lồng vô hạn | | | | | - [ ] | - [ ] | |
+| F06-C13 | **BD:** Tạo highlight chứa NUL/ký tự invalid Unicode | Khi hệ thống trả `422`, thông báo rõ; selection vẫn giữ nguyên trên trang | | | | | - [ ] | - [ ] | `error-codes.md` §2.2 |
+| F06-C14 | **NET:** Bấm Highlight liên tục khi hệ thống đang trả lỗi rate limit | Nút disable + đếm ngược, KHÔNG tự retry vòng | | - [ ] | | | - [ ] | - [ ] | |
+| F06-C15 | **SYNC:** Ngắt mạng → bấm Highlight → quan sát toast/hành vi | ⚠︎ Offline-capable hay không? ADR-07 (outbox) mâu thuẫn với "offline → toast, KHÔNG queue" §3.4 — chốt một trong hai | - [ ] | | - [ ] | | - [ ] | | Mâu thuẫn spec nội tại — cần owner quyết |
+| F06-C16 | **UI:** Bật Privacy Mode → tạo highlight mới → nhìn label trên mark/popover | Label trạng thái ephemeral hiện trên highlight mới | | | - [ ] | | - [ ] | | ⚠︎ chốt semantics (privacy mode có lưu highlight không) |
+| F06-C17 | **SEC:** Gõ payload `<img onerror=...>` vào ô note → lưu → mở lại popover + danh sách highlight trên web | Payload không execute — hiển thị dạng text thuần ở cả popover và list web | | | | - [ ] | - [ ] | - [ ] | |
+| F06-C18 | **QA:** Tạo 10 highlights nhanh liên tiếp trên 1 trang dài | Mỗi mark đúng vị trí từng selection, không trôi khi layout shift | | | | | - [ ] | - [ ] | |
+
+## F07 · Hint chips — Dwell (Feature G)
+
+**Trace:** FE `extension-surfaces.md` §3.5 · `known-issues.md` §4 · BE `POST /ai/proactive-suggest` · sensitivity BE 45/25/15s (BE-31).
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F07-C1 | **HP:** Đọc chậm bất thường 1 đoạn `<p>` dài (≥25 từ/150 ký tự) — đứng yên quá ngưỡng | Chip **"Simplify this passage"** tự hiện | | | - [ ] | | - [ ] | - [ ] | |
+| F07-C2 | **HP:** Bấm chip "Simplify this passage" | Preflight chạy → kết quả render toast + lưu vào session chat — AI không tự chạy khi chip chỉ hiện | | | | - [ ] | - [ ] | - [ ] | |
+| F07-C3 | **HP:** Đổi sensitivity low/medium/high trên web portal → đọc chậm 1 đoạn ở mỗi mức | Ngưỡng kích hoạt lần lượt 45s / 25s / 15s — mức low phải lâu hơn high (BE quyết, FE render) | - [ ] | | - [ ] | | - [ ] | - [ ] | |
+| F07-C4 | **HP:** Đọc xong rồi rời bàn >45s (không di chuột/bấm phím), hoặc ẩn tab | Timer dwell tạm dừng — không hiện chip giả | | | | | - [ ] | - [ ] | |
+| F07-C5 | **HP:** Bấm dismiss (X) trên chip → đọc tiếp các đoạn sau | 90s tiếp theo đoạn đó không chip; toàn domain nghỉ 5 phút; 3 đoạn liên tiếp bị im lặng | | | | | - [ ] | - [ ] | |
+| F07-C6 | **BD:** Để chip xuất hiện 3 lần trong cùng bài rồi đọc tiếp | Gợi ý thứ 4 trong cùng bài/phiên không hiện | | | | | - [ ] | - [ ] | |
+| F07-C7 | **BD:** Dừng đọc lâu ở header/nav/caption (<25 từ/150 ký tự) | Không đo dwell cho khối ngắn — không chip | | | | | - [ ] | - [ ] | |
+| F07-C8 | **BD:** Minimize cửa sổ / ẩn tab trong lúc đọc | Dwell pause, không tích lũy thời gian | | | | | - [ ] | - [ ] | |
+| F07-C9 | **BD:** Giữa phiên, đổi sensitivity low→high trên web portal | Ngưỡng mới áp dụng từ lần đo kế tiếp — không cần restart | | | - [ ] | | - [ ] | - [ ] | |
+| F07-C10 | **ER:** Đọc chậm khi hệ thống không trả được gợi ý (lỗi hệ thống/offline) | Không chip, không báo lỗi làm phiền, không spam retry | | | | | - [ ] | - [ ] | |
+| F07-C11 | **ER:** Đọc chậm trên trang có nội dung không đủ để phân tích | Khi hệ thống trả `400 UNREPRESENTATIVE_SOURCE`, không chip hiện | | | | | - [ ] | - [ ] | |
+| F07-C12 | **NET:** Ngắt mạng hoàn toàn → đọc bài dài | Proactive hints tắt hẳn — không chip nào trong suốt phiên offline | | | - [ ] | | - [ ] | - [ ] | |
+| F07-C13 | **SYNC:** Tắt dwell_tracking_enabled từ máy khác → đợi sync về máy đang đọc | Sau pull, không còn đo dwell / không chip | | | | | - [ ] | - [ ] | |
+| F07-C14 | **UI:** Dismiss chip rồi đếm giờ — thử lại ở 89s và 91s | ⚠︎ Chốt cooldown 90s tính từ dismiss hay từ lúc chip hiển thị — hiện trạng cần xác nhận | | | | | - [ ] | - [ ] | |
+| F07-C15 | **QA:** Đọc 3 bài liên tiếp, kích hoạt gợi ý ở mỗi bài | Counter 3 gợi ý/bài reset theo từng bài — không cộng dồn | | | | | - [ ] | - [ ] | |
+
+## F08 · Hint chips — Gaze (camera, local ONNX)
+
+**Trace:** FE `extension-surfaces.md` §3.5 · `features/gaze-adaptive-assistance.md` · ADR-18 (GZ-001 GO) · P-01 frame không rời máy, P-04 user bấm mới gọi AI.
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F08-C1 | **HP:** Bật gaze → nhìn chằm chằm/mặt lặp lại vào 1 đoạn khó | Chip "Giải thích đoạn này đơn giản hơn?" tự hiện — AI chưa chạy (P-04: user bấm mới gọi AI) | - [ ] | | - [ ] | | - [ ] | - [ ] | |
+| F08-C2 | **HP:** Bấm chip gaze khi đang có toast/queue khác trên trang | Preflight → stream → toast; hàng đợi chip nhường chỗ, không 2 chip cùng lúc | | | - [ ] | | - [ ] | - [ ] | |
+| F08-C3 | **SEC:** Bật gaze → dùng DevTools (tab Network) + kiểm thư mục máy để xác nhận không có ảnh camera gửi đi | Chỉ dữ liệu điểm nhìn `(x,y,ts)` xử lý trong máy — không upload ảnh frame | - [ ] | | | - [ ] | - [ ] | - [ ] | P-01 bắt buộc — DevTools chỉ dùng cho case SEC |
+| F08-C4 | **HP:** Đọc để cả dwell và gaze cùng "muốn" gợi ý trên cùng đoạn | Chỉ 1 chip hiện — gaze ưu tiên dwell (tín hiệu mạnh hơn) | - [ ] | | - [ ] | | - [ ] | - [ ] | |
+| F08-C5 | **ER:** Bật Privacy Mode hoặc vào domain blacklist khi gaze đang chạy | Engine pause ngay, buffer xóa, chip biến mất | | | | - [ ] | - [ ] | - [ ] | |
+| F08-C6 | **HP:** Bật gaze lần đầu trên web portal → làm theo wizard | Consent card camera hiện (chạy local, không lưu ảnh, tắt mọi lúc) trước khi lưu; sau đó calibration 13 điểm + test | | | | | - [ ] | - [ ] | |
+| F08-C7 | **BD:** Từ chối quyền camera trong prompt của Chrome | Hướng dẫn hiện, không crash, engine không bật; consent card không kẹt | | | | | - [ ] | - [ ] | |
+| F08-C8 | **BD:** Đổi vị trí ngồi / đổi màn hình trong khi gaze bật | Hướng dẫn recalibrate khi calibration invalidated — không chip sai vị trí | | | | | - [ ] | - [ ] | ADR-18 |
+| F08-C9 | **BD:** Rời tab đang bật gaze → quay lại tab đó | Engine dừng + camera tắt khi rời; quay lại cần bật lại theo setting | | | | | - [ ] | - [ ] | |
+| F08-C10 | **BD:** Bật gaze trên 2 tab cùng lúc | Chỉ 1 camera stream / 1 engine instance chạy (offscreen document) — không mở camera thứ 2 | - [ ] | | | | - [ ] | - [ ] | ADR-18 offscreen |
+| F08-C11 | **NET:** Ngắt mạng → gaze chạy local → bấm chip gaze | Inference local vẫn chạy; bấm chip không gửi đi — thông báo không gửi được (fail-closed) | | | | - [ ] | - [ ] | - [ ] | |
+| F08-C12 | **UI:** Bật gaze → đọc/cuộn trang bình thường | Trang mượt — WASM inference 15–30ms/frame không làm jank >1 frame drop liên tục | | - [ ] | | | - [ ] | - [ ] | ADR-18 budget |
+| F08-C13 | **SEC:** Kiểm các tài nguyên engine (WASM/model) được load từ đâu | Load từ bundle extension — không tải từ CDN của trang host | | | | - [ ] | - [ ] | | |
+| F08-C14 | **QA:** Làm calibration test: nhìn lần lượt 5 vị trí màn hình | Vùng gaze map đúng từng vị trí; sai lệch >1.9cm → hệ thống yêu cầu recalibrate | | | | | - [ ] | - [ ] | Độ chính xác ADR-18 |
+
+## F09 · Insight chip (quiz suggestion)
+
+**Trace:** FE `extension-surfaces.md` §3.5 · BE `POST /ai/proactive/dismiss` (BE-24, ADR-018) · cần `personalization_consent` ON.
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F09-C1 | **HP:** Bật personalization consent trên web portal → đọc bài dài đủ lâu | Chip gợi ý quiz tự hiện khi hệ thống đề xuất (`suggested_action: "quiz"`) — consent OFF thì không bao giờ | | | - [ ] | - [ ] | - [ ] | - [ ] | |
+| F09-C2 | **HP:** Đọc các bài cùng domain để chip xuất hiện lần 3 trong 24h | Chip thứ 3 không hiện (cap 2 chip/domain/24h) | | | | | - [ ] | - [ ] | |
+| F09-C3 | **HP:** Bấm dismiss trên insight chip | Chip biến mất; dismiss chỉ ghi 1 lần — lỗi hệ thống không báo lại user | | | | | - [ ] | - [ ] | |
+| F09-C4 | **BD:** Khi 1 insight chip đang mở, revoke personalization consent trên web portal | Chip đang mở biến mất / không sinh chip mới | | | - [ ] | - [ ] | - [ ] | - [ ] | |
+| F09-C5 | **BD:** Đổi múi giờ máy để "qua ngày mới" → đọc tiếp domain đã hết cap | ⚠︎ Chốt cap 24h tính theo server hay theo máy — hiện trạng cần xác nhận | | | - [ ] | | - [ ] | | |
+| F09-C6 | **NET:** Ngắt mạng → đọc bài dài | Không sinh insight chip | | | | | - [ ] | - [ ] | |
+| F09-C7 | **SYNC:** Dismiss chip ở máy A → máy B đọc cùng domain trong 24h | Máy B không hiện lại chip cùng domain | - [ ] | | | | - [ ] | - [ ] | |
+| F09-C8 | **QA:** Consent để OFF mặc định → đọc liên tục 30 phút | Không một insight chip nào trong toàn bộ phiên | | | | | - [ ] | - [ ] | |
+
+---
+
+# B. Chat surface, session, streaming & quiz
+
+## F10 · Chat surface — 2 chế độ trình bày
+
+**Trace:** FE `extension-surfaces.md` §3.6 · `presentation_mode` (`bubble` \| `side_panel`, default bubble — BE-36 Live, GAP-08 resolved).
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F10-C1 | **HP:** Bấm Ask AI → nhìn bong bóng chat → bấm thu nhỏ → mở lại | Bong bóng nổi góc phải/dưới đè nội dung; thu thành icon tròn; mở lại giữ trạng thái cũ | - [ ] | | - [ ] | | - [ ] | - [ ] | |
+| F10-C2 | **HP:** Bấm `Ctrl+Shift+Y` / chuột phải → "Open ReadHead Side Panel" | Side panel mở, KHÔNG đè nội dung; collapse được thành dải mỏng cạnh màn hình | | | | | - [ ] | - [ ] | |
+| F10-C3 | **HP:** Đổi "Kiểu trình bày" trên web portal → đợi sync → mở chat | Extension chuyển đúng chế độ đã chọn; chọn giá trị lạ bị từ chối với thông báo lỗi đúng ô `presentation_mode` | | | - [ ] | | - [ ] | - [ ] | |
+| F10-C4 | **HP:** Gửi câu hỏi trong bong bóng chat trên trang có style/JS riêng | Chat hoạt động đầy đủ (gửi/nhận stream) — style/JS trang host không lọt vào bong bóng | - [ ] | | | - [ ] | - [ ] | - [ ] | |
+| F10-C5 | **BD:** Mở bong bóng chat trên 1 trang CSP nghiêm ngặt | Tự fallback sang side panel | | | | | - [ ] | - [ ] | ADR-19 |
+| F10-C6 | **BD:** Mở chat trong PDF viewer / trang iframe cross-origin | Bong bóng không chạy — tự chuyển side panel hoặc PDF path | | | | | - [ ] | - [ ] | |
+| F10-C7 | **BD:** Bấm thu nhỏ bong bóng giữa lúc stream đang chạy | Stream tiếp tục; icon tròn có badge tiến độ | | | - [ ] | | - [ ] | - [ ] | |
+| F10-C8 | **BD:** Đổi presentation_mode giữa lúc stream đang chạy | Stream không hủy — nội dung render tiếp ở chế độ mới | - [ ] | | | | - [ ] | - [ ] | |
+| F10-C9 | **BD:** Resize cửa sổ trình duyệt trong lúc chat mở | Bong bóng reposition đúng viewport — không che composer | | | | | - [ ] | - [ ] | |
+| F10-C10 | **NET:** Ngắt mạng → mở chat surface → gõ câu | Welcome view + thông báo offline hiện; composer vẫn gõ được (draft giữ) | | | - [ ] | | - [ ] | - [ ] | |
+| F10-C11 | **SYNC:** Máy A đặt bubble, máy B đặt side_panel → đợi sync | Giá trị sync cuối thắng trên cả 2 máy — không lật qua lại | - [ ] | | | | - [ ] | - [ ] | |
+| F10-C12 | **UI:** Mở chat ở cả 2 chế độ; stream ở tab A rồi chuyển sang tab B | Header có domain badge + model selector ở cả 2 chế độ; stream giữ ở tab nguồn với badge (ADR-15) | - [ ] | | | | - [ ] | - [ ] | |
+| F10-C13 | **UI:** Cài mới, chưa từng chọn kiểu trình bày → mở chat | Mặc định là bong bóng chat (owner decision 2026-12-07) | | | - [ ] | | - [ ] | - [ ] | |
+| F10-C14 | **SEC:** Trên trang có script riêng, từ console trang thử đọc nội dung bên trong bong bóng | Không truy cập được — iframe bong bóng cách ly cross-origin với trang host | | | | - [ ] | - [ ] | - [ ] | |
+| F10-C15 | **QA:** Mở chat trên 10 trang có modal/sticky header z-index cao | Bong bóng vẫn hiện và tương tác được trên mọi trang | | | | | - [ ] | - [ ] | |
+
+## F11 · Session chat theo URL (rebind kiểu Google history)
+
+**Trace:** FE `extension-surfaces.md` §4.1 · BE `POST /ai/conversations/{id}/bind` — `400 TAB_CONTEXT_MISMATCH`, `409 CONVERSATION_BUSY`, `503 SERVICE_DEGRADED`, `404 CONVERSATION_NOT_FOUND`.
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F11-C1 | **HP:** Vào 1 URL lần đầu → mở chat surface | Session/conversation mới — không gắn hội thoại cũ nào | | | | | - [ ] | - [ ] | |
+| F11-C2 | **HP:** Hỏi vài câu → đóng tab → mở lại đúng URL đó (ngày khác cũng được) | Hội thoại cũ quay lại: messages tải ra, tiếp tục trò chuyện được | - [ ] | | - [ ] | | - [ ] | - [ ] | |
+| F11-C3 | **HP:** Vào lại URL đã có hội thoại chứa citation | Messages render đúng thứ tự; citation pills trong lịch sử hiển thị read-only | | | | | - [ ] | - [ ] | |
+| F11-C4 | **ER:** Mở chat với hội thoại đã bind URL khác với trang hiện tại | Khi hệ thống trả `400 TAB_CONTEXT_MISMATCH`, màn hình đề nghị "Start new conversation" — không tự ép | | | | | - [ ] | - [ ] | |
+| F11-C5 | **ER:** Tab khác đang stream trên cùng conversation → mở tab 2 thao tác tiếp | Khi hệ thống trả `409 CONVERSATION_BUSY`, modal chờ hiện — không tự retry | | | | | - [ ] | - [ ] | |
+| F11-C6 | **ER:** Khi hệ thống degraded (Redis sập) → mở tab URL có hội thoại cũ | Khi hệ thống trả `503 SERVICE_DEGRADED`, banner hiện và chỉ retry khi user bấm | | - [ ] | | | - [ ] | - [ ] | |
+| F11-C7 | **ER:** Giữa cuộc chat, xóa conversation từ web portal → quay lại tab extension thao tác tiếp | Khi hệ thống trả `404 CONVERSATION_NOT_FOUND`: toast + input khóa + về welcome view; partial text read-only | | | | | - [ ] | - [ ] | |
+| F11-C8 | **BD:** Mở 2 tab cùng 1 URL, hỏi ở mỗi tab 1 câu | Mỗi tab session riêng độc lập — hội thoại không merge (BE rule) | - [ ] | | - [ ] | | - [ ] | - [ ] | |
+| F11-C9 | **BD:** Vào lại URL chỉ khác `?utm=x` / fragment | ⚠︎ Chốt có tính cùng URL không (normalization) — hiện trạng cần xác nhận | | | - [ ] | | - [ ] | | |
+| F11-C10 | **BD:** Ngắt mạng → mở lại 1 URL có hội thoại cũ | Dùng local index vẫn vào được hội thoại; thông báo bind sẽ hoàn tất khi online — không kẹt | | | | | - [ ] | - [ ] | |
+| F11-C11 | **SYNC:** Bind conversation ở máy B → máy A mở tab cũ | Máy A nhận đúng conversation đã bind — không tạo session trùng | - [ ] | | | | - [ ] | - [ ] | |
+| F11-C12 | **SEC:** Đăng nhập tài khoản khác trên cùng máy → thử mở hội thoại của user trước | Khi hệ thống trả `403/404` anti-enumeration, màn hình chỉ báo không tìm thấy — không phân biệt "có tồn tại" | | | | - [ ] | - [ ] | - [ ] | |
+| F11-C13 | **QA:** Đóng tab chat → khôi phục bằng `Ctrl+Shift+T` | Session mới mint nhưng rebind đúng conversation theo URL — hội thoại cũ quay lại (`known-issues.md` §8 draft key) | | | | | - [ ] | - [ ] | |
+
+## F12 · Context hỏi đáp & payload
+
+**Trace:** FE `extension-surfaces.md` §4.2 · BE `POST /ai/stream` payload (page_content ≤100 KB truncate client-side, `422` nếu vượt; selected_text ≤10.000 byte).
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F12-C1 | **HP:** Không bôi đen, gõ câu hỏi về nội dung trang → Send | Trả lời dựa trên toàn trang (extract tự động); nếu trang dài quá 100 KB thì phần dư bị cắt kèm warning | - [ ] | | | | - [ ] | - [ ] | |
+| F12-C2 | **HP:** Bôi đen 1 đoạn → Ask AI → hỏi về đoạn đó | Trả lời tập trung vào đoạn bôi đen (context ưu tiên); trang vẫn được hiểu là bài viết web | - [ ] | | | | - [ ] | - [ ] | |
+| F12-C3 | **HP:** Vào trang paywall/locked → gõ câu hỏi → Send | Banner *"This page is gated…"* hiện; composer không gửi câu hỏi "giả vờ đã đọc" — yêu cầu bôi đen trực tiếp (GAP-01: không manual paste MVP) | | | - [ ] | | - [ ] | - [ ] | |
+| F12-C4 | **HP:** Bôi đen đoạn muốn quiz → bấm tạo quiz | Text đoạn bôi đen làm nguồn quiz; đoạn <20 từ → nút disable + hint *"Đoạn quá ngắn để tạo quiz"* | | | - [ ] | | - [ ] | - [ ] | |
+| F12-C5 | **BD:** Hỏi trên trang >100 KB text | Warning chip "nội dung bị cắt" hiện — user biết chỉ phần đầu được dùng | | | | | - [ ] | - [ ] | |
+| F12-C6 | **BD:** Hỏi trên trang đúng 100 KB (biên) | Không warning, không cắt | | | | | - [ ] | - [ ] | |
+| F12-C7 | **BD:** Bôi đen đúng 20 từ → tạo quiz; lặp lại với 19 từ | 20 từ cho phép; 19 từ disable nút | | | | | - [ ] | - [ ] | |
+| F12-C8 | **BD:** Hỏi trên trang tiếng Việt dài (nhiều dấu multi-byte) sát ngưỡng | Giới hạn tính theo byte — trang tiếng Việt dài vẫn bị cắt đúng ngưỡng | | | | | - [ ] | - [ ] | |
+| F12-C9 | **ER:** Gửi câu hỏi khi payload vượt ngưỡng (client không cắt kịp) | Khi hệ thống trả lỗi `422`, thông báo đúng vào phần nội dung quá dài — không retry vòng | | | | | - [ ] | - [ ] | |
+| F12-C10 | **ER:** Gõ câu hỏi trên trang extract không đủ nội dung | Khi hệ thống trả `422 UNREPRESENTATIVE_SOURCE`, thông báo giới hạn + gợi ý bôi đen trực tiếp thay vì hỏi cả trang | | | - [ ] | | - [ ] | - [ ] | |
+| F12-C11 | **NET:** Vừa mở trang (content lazy) → gõ câu hỏi ngay | Chờ extract xong (retry theo thay đổi DOM) — không gửi context rỗng | | | | | - [ ] | - [ ] | |
+| F12-C12 | **SEC:** Hỏi câu hỏi generic → đọc kỹ câu trả lời | Câu trả lời chỉ dựa nội dung trang — không rò gì khác từ máy (cookie, localStorage, clipboard host) | | | | - [ ] | - [ ] | - [ ] | |
+| F12-C13 | **QA:** Hỏi trên trang paywall thật (NYTimes/Bloomberg obfuscated) | Fallback 3 tầng chạy đúng: readability → text-node → banner khuyên bôi đen (`known-issues.md` §2) | | | | | - [ ] | - [ ] | |
+
+## F13 · Preflight dữ liệu nhạy cảm (Feature H)
+
+**Trace:** FE `extension-surfaces.md` §4.2 · BE `POST /ai/check-sensitive` — `400 SENSITIVE_DATA_DETECTED` (bypass per-request), `400 DOMAIN_BLOCKED_BY_PRIVACY` (không bypass) · ADR-14 · `known-issues.md` §10.6 FAIL-CLOSED.
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F13-C1 | **HP:** Gửi lần lượt: câu hỏi thường; câu hỏi kèm selection; prompt cực dài kèm lịch sử hội thoại — quan sát modal preflight mỗi lần | MỌI text sắp gửi đều qua privacy check; text >150.000 ký tự được chia phần kiểm nhưng vẫn chốt hết | - [ ] | | | - [ ] | - [ ] | - [ ] | |
+| F13-C2 | **HP:** Gõ câu hỏi sạch → Send | Gửi ngay — không modal, không chờ thấy được | | | - [ ] | | - [ ] | - [ ] | |
+| F13-C3 | **HP:** Gõ prompt chứa password/API key giả → Send | Modal hiện 3 lựa chọn: **Edit & Remove / Override & Send / Cancel** — không cho gửi một phần | | | - [ ] | - [ ] | - [ ] | - [ ] | Block-all |
+| F13-C4 | **HP:** Chọn Override & Send trong modal | Cảnh báo rủi ro hiện mạnh + phải confirm rõ; KHÔNG tự gửi giúp; hệ thống ghi audit | | | | - [ ] | - [ ] | - [ ] | ADR-14 |
+| F13-C5 | **HP:** Trên domain blacklist, gửi prompt chứa nội dung nhạy cảm | Chỉ hiện thông báo blocked — KHÔNG có nút Override | | | | - [ ] | - [ ] | - [ ] | |
+| F13-C6 | **HP:** Sau khi request bị chặn, đọc trang tiếp và chỉnh thiết lập | Trang vẫn đọc bình thường, chỉnh thiết lập được — không bị khóa cả ứng dụng | | | | | - [ ] | - [ ] | |
+| F13-C7 | **BD:** Gửi prompt cực dài (>150.000 ký tự) trong đó phần SAU chứa nội dung nhạy cảm | Dù phần đầu sạch, toàn bộ vẫn bị chặn — block-all giữ nguyên tắc | | | | - [ ] | - [ ] | - [ ] | |
+| F13-C8 | **BD:** Lần lượt gửi các loại nội dung: API key, password, số thẻ, CMND/CCCD, email cá nhân | Mỗi loại đều bị modal chặn đúng — không loại nào lọt | | | | - [ ] | - [ ] | - [ ] | QA với sample data |
+| F13-C9 | **BD:** Chọn Override & Send → sau khi request đó xong, gửi lại y nguyên nội dung đó | Request thứ 2 lại bị chặn — override chỉ áp dụng cho đúng 1 request, không nhớ | | | | - [ ] | - [ ] | - [ ] | |
+| F13-C10 | **NET:** Ngắt mạng / BE sập → gõ prompt → bấm Send | **FAIL-CLOSED:** không gửi được; thông báo *"Privacy check is temporarily unavailable…"*; draft giữ nguyên — không có đường nào gửi lọt khi check không chạy được | | | - [ ] | - [ ] | - [ ] | - [ ] | §10.6 bắt buộc |
+| F13-C11 | **NET:** Giữ check treo lâu (backend chậm) → bấm Send và đợi | Vẫn fail-closed — không có ngưỡng "chờ đủ lâu thì bỏ qua" | | | | - [ ] | - [ ] | - [ ] | |
+| F13-C12 | **SYNC:** Tắt data_protection_mode từ máy khác → thử gửi nội dung nhạy cảm; bật lại → thử lại | Tắt → gửi được; bật lại → bị chặn; sync áp dụng tức thời | | | - [ ] | | - [ ] | - [ ] | |
+| F13-C13 | **SEC:** Dùng Override & Send → đối chiếu audit trail ghi lại | FE không che giấu hành vi override — audit trail ghi đủ tác nhân + thời điểm | | | | - [ ] | - [ ] | | ADR-14 |
+| F13-C14 | **QA:** Gửi prompt chứa key giả format OpenAI `sk-...` | Chắc chắn bị modal chặn | | | | - [ ] | - [ ] | - [ ] | |
+
+## F14 · Message feed & SSE streaming
+
+**Trace:** FE `extension-surfaces.md` §4.3 · `api/sse-streaming.md` · ADR-05/08/09/15 · BE `POST /ai/stream` events `start/token/citation/done/error` · max 2 stream/user (`429 STREAM_CONCURRENCY_EXCEEDED`, Retry-After 30).
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F14-C1 | **HP:** Gửi câu hỏi → nhìn câu trả lời hiện dần | Chữ stream mượt (không EventSource), citation hiện đúng chỗ, kết thúc gọn đủ mọi sự kiện stream (ADR-05) | - [ ] | | | | - [ ] | - [ ] | ADR-05 |
+| F14-C2 | **HP:** Giữ stream đến khi không còn dữ liệu (chặn mạng im lặng) | Heartbeat giữ stream sống; nếu >30s không có byte → badge interrupted + nút Retry thủ công — không tự reconnect | | | - [ ] | | - [ ] | - [ ] | |
+| F14-C3 | **HP:** Bắt đầu stream ở tab A → chuyển sang tab B | Tab A stream tiếp tục chạy nền + badge "streaming in background tab"; chỉ nút Stop mới hủy | - [ ] | | | | - [ ] | - [ ] | ADR-15 |
+| F14-C4 | **HP:** Đóng tab nguồn giữa stream → mở hội thoại ở tab khác/web | Stream vẫn hoàn tất; citation pill disable với nhãn *"Source no longer on page"* | | | | | - [ ] | - [ ] | |
+| F14-C5 | **HP:** Gửi câu hỏi khiến trả lời dài tới giới hạn | Có đánh dấu rõ trên UI câu trả lời bị cắt (truncated) | | | | | - [ ] | - [ ] | |
+| F14-C6 | **ER:** Gửi câu hỏi khi hệ thống lưu dữ liệu lỗi | Khi hệ thống trả `PERSISTENCE_FAILED`, turn hiện nhãn **"Chưa lưu"** + nút Copy; không tự lưu lại — text giữ trong UI | | | | | - [ ] | - [ ] | |
+| F14-C7 | **ER:** Stream đang chạy mà key provider hết hiệu lực | Khi hệ thống trả lỗi `403 UPSTREAM_KEY_INVALID`, banner hướng mở key management; key không tự xóa; không auto-retry | | | | | - [ ] | - [ ] | |
+| F14-C8 | **ER:** Stream khi quota provider hết | Khi hệ thống trả lỗi `502 UPSTREAM_QUOTA_EXCEEDED`, banner hướng chuyển provider; phần text đã có được giữ | | | | | - [ ] | - [ ] | |
+| F14-C9 | **ER:** Gửi prompt khi provider chậm không bắt đầu trả | Khi hệ thống trả lỗi `504 UPSTREAM_AI_TIMEOUT`, thông báo timeout; prompt giữ nguyên để gửi lại | | | | | - [ ] | - [ ] | |
+| F14-C10 | **ER:** Đang 2 stream ở 2 tab → gửi stream thứ 3 | Modal hiện + nút disable đếm ngược theo Retry-After (30s) | | - [ ] | | | - [ ] | - [ ] | |
+| F14-C11 | **HP:** Bấm citation pill trong câu trả lời | Trang gốc cuộn đúng tới đoạn được trích (đối chiếu snapshot + text); nếu không chắc chắn thì nút vô hiệu — không nhảy sai (ADR-08) | - [ ] | | - [ ] | | - [ ] | - [ ] | ADR-08 |
+| F14-C12 | **HP:** Nhìn câu trả lời có grounding metadata | Badge `is_grounded`, ghi chú uncertainty, dòng grounding notes hiển thị trung thực; confidence rỗng → pill không hiện % | | | | | - [ ] | - [ ] | ADR-08 |
+| F14-C13 | **BD:** Bắt stream ở tab A và tab B cùng lúc | Cả 2 stream render đúng nội dung riêng, badge đúng — không lẫn token giữa 2 tab | | | | | - [ ] | - [ ] | |
+| F14-C14 | **BD:** Stream >5 phút (bài rất dài), trong đó minimize tab | Không bị watchdog ngắt oan; stream không gãy do Chrome throttle tab nền | | | | | - [ ] | - [ ] | |
+| F14-C15 | **BD:** Gửi prompt tạo stream token cực nhanh | Text render theo batch mượt — trang không đứng khung hình (>5%) | | | | | - [ ] | - [ ] | |
+| F14-C16 | **BD:** Bấm Stop giữa stream | Dừng ngay; partial text giữ read-only + đánh dấu interrupted; phần đã có được lưu theo hệ thống | | | | | - [ ] | - [ ] | |
+| F14-C17 | **NET:** Ngắt mạng giữa stream | Watchdog/heartbeat phát hiện → interrupted; draft giữ nguyên | | | | | - [ ] | - [ ] | |
+| F14-C18 | **SEC:** Gửi prompt khiến token trả về chứa `<script>` | KaTeX render an toàn (trust=false); token qua sanitize trước render — script không execute | | | | - [ ] | - [ ] | - [ ] | |
+| F14-C19 | **SYNC:** Xong 1 turn ở máy A → mở cùng hội thoại trên máy B/web | Message + metadata hiển thị đúng sau sync (không citation array riêng trong history — 08 F03-C4) | - [ ] | | | | - [ ] | - [ ] | |
+| F14-C20 | **UI:** Dùng screen reader trong lúc stream | Vùng streaming `aria-live="polite"` — đọc không spam | | | - [ ] | | - [ ] | - [ ] | |
+
+## F15 · Feedback widget (thumbs + report)
+
+**Trace:** FE `extension-surfaces.md` §4.3 · BE `POST /ai/feedback` — `404 MESSAGE_NOT_FOUND` (ephemeral/ownership), `429`.
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F15-C1 | **HP:** Bấm thumbs up/down mà không chọn reason | Gửi được — rating-only, không bắt buộc reason | | | - [ ] | | - [ ] | - [ ] | |
+| F15-C2 | **HP:** Mở form report, lần lượt chọn từng reason có sẵn | Chỉ 4 lựa chọn: `inaccurate \| hallucination \| harmful \| other` — không gửi được giá trị lạ | | | | | - [ ] | - [ ] | |
+| F15-C3 | **HP:** Bấm thumbs up rồi chuyển thumbs down trên cùng turn | Đánh giá cập nhật — không nhân bản bản ghi | | | | | - [ ] | - [ ] | |
+| F15-C4 | **ER:** Bật Privacy Mode / nhìn turn "Chưa lưu" → tìm feedback widget | Widget ẩn hoàn toàn trong cả 2 trường hợp | | | | - [ ] | - [ ] | - [ ] | |
+| F15-C5 | **ER:** Bấm thumbs trên turn vừa bị xóa/ephemeral | Khi hệ thống trả `404 MESSAGE_NOT_FOUND`, toast nhẹ hiện + widget disable | | | | | - [ ] | - [ ] | |
+| F15-C6 | **ER:** Bấm thumbs liên tục khi bị rate limit | Widget disable + đếm ngược theo Retry-After | | - [ ] | | | - [ ] | - [ ] | |
+| F15-C7 | **BD:** Bấm thumbs 5 lần nhanh liên tiếp | Debounce — chỉ lần bấm cuối được ghi | | | | | - [ ] | - [ ] | |
+| F15-C8 | **BD:** Gõ comment report chứa PII/key → gửi | Nội dung được che/mask trên màn hình xác nhận (hệ thống redact phía sau — 09 F06) | | | | - [ ] | - [ ] | - [ ] | |
+| F15-C9 | **SYNC:** Thumbs ở máy A → mở admin portal | Tally feedback cập nhật sau sync (file 09 F06-C1) | - [ ] | - [ ] | | | | | |
+| F15-C10 | **UI:** Mở 2 tab khác URL, chat ở cả 2 → nhìn widget | Widget của mỗi tab chỉ hiện cho turns hội thoại của tab đó | | | | | - [ ] | - [ ] | |
+
+## F16 · Quiz trong session chat
+
+**Trace:** FE `extension-surfaces.md` §4.4 · BE `POST /quiz/generate`, `POST /quiz/{quiz_id}/submit` — `400 QUIZ_ALREADY_SUBMITTED`, `400 INVALID_ANSWER_SET`, `422 UNREPRESENTATIVE_SOURCE`, `404 QUIZ_NOT_FOUND` · Owner decision: quiz-as-message = card client-side.
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F16-C1 | **HP:** Bấm nút **"Gen quiz"** trong chat surface | Quiz được tạo theo context trang hiện tại | | | - [ ] | | - [ ] | - [ ] | |
+| F16-C2 | **HP:** Quiz xong → trả lời ngay trên toast hoặc bấm "Xem trong hội thoại" | Toast hiện quiz; trong chat quiz là **card trong luồng hội thoại**; dữ liệu quiz xem lại được từ quiz history web portal | | | - [ ] | | - [ ] | - [ ] | BE không có append-message API — card client-side |
+| F16-C3 | **HP:** Bật auto_quiz_enabled trên web portal → đọc xong 1 bài dài | Quiz tự gen đúng 1 lần/bài; setting TẮT (mặc định) thì không tự gen | | | | | - [ ] | - [ ] | |
+| F16-C4 | **HP:** Trả lời đủ câu → bấm Submit | Chấm 1 lần → review đúng/sai + giải thích hiện | | | | | - [ ] | - [ ] | |
+| F16-C5 | **ER:** Bấm Submit lần 2 trên quiz đã chấm | Khi hệ thống trả `QUIZ_ALREADY_SUBMITTED`, màn hình quay lại review đã chấm — KHÔNG hiện error banner | | | | | - [ ] | - [ ] | |
+| F16-C6 | **ER:** Gửi bộ đáp án không khớp câu hỏi | Khi hệ thống trả `400 INVALID_ANSWER_SET`, quiz render lại cho làm lại — không mất lượt | | | | | - [ ] | - [ ] | `error-codes.md` §2.2 |
+| F16-C7 | **ER:** Mở lại quiz Privacy Mode sau 30 phút | Khi hệ thống trả `404 QUIZ_NOT_FOUND`, thông báo *"This quiz is no longer available"* + cache dọn sạch | | | | | - [ ] | - [ ] | |
+| F16-C8 | **ER:** Gen quiz từ trang nội dung không đủ | Khi hệ thống trả `422 UNREPRESENTATIVE_SOURCE`, thông báo hiện — không tự retry mù | | | | | - [ ] | - [ ] | |
+| F16-C9 | **BD:** Trước khi submit, tìm mọi chỗ trên màn hình/network xem đáp án đúng có lộ không | `correct_option`/`explanation` không hiển thị ở bất kỳ đâu trên UI trước chấm — không leak qua network response | | | | - [ ] | - [ ] | - [ ] | |
+| F16-C10 | **BD:** Bỏ trống 1 câu trong 5 câu → bấm Submit | UI bắt hoàn thành đủ trước khi cho submit — không dính lỗi thiếu đáp án | | | | | - [ ] | - [ ] | |
+| F16-C11 | **BD:** Gen quiz từ trang rất ngắn/nội dung vô nghĩa | Bị từ chối với thông báo (`UNREPRESENTATIVE_SOURCE`) | | | - [ ] | | - [ ] | - [ ] | |
+| F16-C12 | **BD:** Đang 2 stream → bấm Gen quiz | ⚠︎ Chốt quiz gen có tính vào giới hạn stream không — hiện trạng cần xác nhận | | - [ ] | | | - [ ] | | |
+| F16-C13 | **SYNC:** Làm quiz xong ở máy A → mở quiz history trên web/máy B | Trạng thái `is_submitted` hiển thị đúng | - [ ] | | | | - [ ] | - [ ] | |
+| F16-C14 | **QA:** Bật auto quiz rồi lướt nhanh trang (không đọc thật) | Không tự gen quiz khi chỉ scroll — cần dwell + tiến độ cuộn | | | | | - [ ] | - [ ] | |
+
+## F17 · Quản lý hội thoại trong extension (tối giản)
+
+**Trace:** FE `extension-surfaces.md` §4.5 — chỉ Clear + list theo tab; rename/xóa/bulk wipe chỉ ở Web Portal.
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F17-C1 | **HP:** Bấm **Clear conversation** trong header chat | Tab bắt đầu session mới trắng tinh; hội thoại cũ KHÔNG xóa (vẫn xem được trên web portal) | | | - [ ] | | - [ ] | - [ ] | |
+| F17-C2 | **HP:** Bấm nút danh sách hội thoại của tab | Chỉ hiện các hội thoại gắn với URL trang này — chọn để quay lại (rebind) | | | | | - [ ] | - [ ] | |
+| F17-C3 | **SA:** Tìm rename/delete/bulk wipe trong extension | Không có — các hành động quản lý chỉ ở web portal (audit code để xác nhận FE không có action này) | - [ ] | | - [ ] | | - [ ] | | |
+| F17-C4 | **ER:** Giữa cuộc chat, xóa conversation từ web → thao tác tiếp trong chat | Khi hệ thống trả `404 CONVERSATION_NOT_FOUND`: toast + khóa input + welcome view; partial read-only | | | | | - [ ] | - [ ] | Trùng F11-C7 — regression check |
+| F17-C5 | **BD:** Bấm Clear khi stream đang chạy | ⚠︎ Chốt dừng stream trước hay từ chối Clear — hiện trạng cần xác nhận | | | | | - [ ] | - [ ] | |
+| F17-C6 | **BD:** Bấm Clear 2 lần liên tiếp | 2 session mới lần lượt — không lỗi | | | | | - [ ] | - [ ] | |
+
+## F18 · Shared error/empty/loading states (in-page)
+
+**Trace:** FE `extension-surfaces.md` §4.6 · `error-codes.md` §3 (Error→Client Action Matrix).
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F18-C1 | **ER:** Gỡ key active trên web → bấm 1 action AI bất kỳ | Khi hệ thống trả `400 NO_ACTIVE_API_KEY`, badge hiện + deep-link mở Web Portal `/settings` | | | - [ ] | | - [ ] | - [ ] | |
+| F18-C2 | **ER:** Gửi prompt khi quota provider hết | Khi hệ thống trả `502 UPSTREAM_QUOTA_EXCEEDED`, banner hướng chuyển provider; draft giữ nguyên | | | | | - [ ] | - [ ] | |
+| F18-C3 | **ER:** Gửi prompt khi key bị provider từ chối | Khi hệ thống trả `403 UPSTREAM_KEY_INVALID`, banner hiện; key không tự xóa; không auto-retry | | | | | - [ ] | - [ ] | |
+| F18-C4 | **ER:** Gửi liên tục khi bị rate limit | Khi hệ thống trả `429 RATE_LIMIT_EXCEEDED`, nút gửi disable + đếm ngược theo Retry-After | | - [ ] | | | - [ ] | - [ ] | |
+| F18-C5 | **UI:** Mở chat khi dữ liệu lần đầu tải (query cold) | Skeleton hiện mọi pane — không blank, không hiện số 0 giả | | | | | - [ ] | - [ ] | |
+| F18-C6 | **UI:** Mở chat surface khi session trống | Welcome view + quick-start pills hiện; bấm pill chạy đúng action | | | | | - [ ] | - [ ] | |
+| F18-C7 | **NET:** Ngắt mạng khi đang gõ → bật mạng lại | Draft vẫn còn; toast xanh "Internet connection restored"; KHÔNG tự gửi AI | | | | | - [ ] | - [ ] | `known-issues.md` §8 |
+| F18-C8 | **ER:** Gây lỗi hệ thống với mã lạ/chưa map (mock) | Banner generic + chi tiết raw hiện; telemetry ghi nhận (FE-31); không crash, không auto-retry | - [ ] | - [ ] | | | - [ ] | - [ ] | |
+| F18-C9 | **BD:** Tạo tình huống 2 lỗi cùng lúc (rate limit + key invalid) | Ưu tiên hiển thị hợp lý — không che composer | | | | | - [ ] | - [ ] | |
+| F18-C10 | **UI:** Đổi ngôn ngữ vi/en + dark mode rồi gây từng lỗi | Toàn bộ error copy có 2 ngôn ngữ; dark mode đúng token | | | - [ ] | | - [ ] | - [ ] | |
+| F18-C11 | **SEC:** Gây đủ loại lỗi rồi đọc kỹ mọi message màn hình | Error messages không lộ API key/token/internal path | | | | - [ ] | - [ ] | - [ ] | |
+| F18-C12 | **QA:** Chạy mock tuần tự toàn bộ mã lỗi registry §2.1–2.8 qua UI | Mỗi mã hiển thị đúng UI path theo matrix §3 | | | | | - [ ] | - [ ] | Bảng chéo mã lỗi × UI |
+
+---
+
+## Tổng kết file
+
+- 18 chức năng · **235 case**.
+- Case cần owner chốt: F01-C6, F01-C10, F03-C4, F04-C15, F06-C8, F06-C15, F06-C16, F07-C14, F09-C5, F11-C9, F16-C12, F17-C5.
+- Mâu thuẫn spec phát hiện: F06-C15 (highlight offline: outbox ADR-07 vs "KHÔNG queue" §3.4) — **cần owner quyết trước validate**.
+- Điểm rủi ro validate cao nhất: F13 (privacy fail-closed), F14 (SSE lifecycle), F11 (rebind), F06 (sync conflict).
+- Mọi case đều thực hiện được bằng thao tác trên giao diện extension; không case nào yêu cầu gọi API trực tiếp — mã lỗi BE chỉ xuất hiện dạng "khi hệ thống trả lỗi X, màn hình hiện Y" hoặc trong Trace/Ghi chú.

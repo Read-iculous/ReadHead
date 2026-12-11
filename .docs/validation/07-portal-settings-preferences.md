@@ -1,0 +1,287 @@
+# Validation Checklist — 07 · Web Portal — Setting người dùng (`/settings`) & hệ thống (`/preferences`)
+
+> **Phạm vi:** `/settings` — 13 nhóm (BYOK vault, kiểu trình bày, persona, explanation level, dwell, gaze, auto-quiz, re-render, quyền truy cập, Privacy Mode, blacklist, Data Protection, Personalization Consent, Privacy Center) + `/preferences` (theme, UI language) + rules PATCH settings toàn cục.
+>
+> **Cách test:** MỌI case đều chạy **trên giao diện FE** — người test thao tác trực tiếp trên trang `/settings` hoặc `/preferences` (và extension khi cần đối chiếu sync) và đối chiếu những gì **hiển thị**: dialog xác nhận, badge, banner phiên, thông báo inline, skeleton. Docs BE chỉ dùng làm căn cứ cho "Kỳ vọng" (FE phải hành xử thế nào), không test bằng cách gọi API hay inspect network.
+>
+> **Nguồn đối chiếu:**
+> - FE: `ReadHead-FE/.docs/ui/web-dashboard.md` §4.3 (13 nhóm setting), §4.4 (theme + UI language), §6 — tên control, bố cục, hành vi hiển thị · FE-39 · ADR-13/14/20
+> - BE: `error-codes.md` — mã lỗi chỉ dùng để đối chiếu "màn hình hiện X", không gọi trực tiếp
+
+## Quy ước
+
+| Ký hiệu | Ý nghĩa |
+|---|---|
+| **Thao tác** | Bước người test thực hiện trên giao diện (mở trang nào, bấm gì, điền gì) |
+| **Kỳ vọng** | Điều phải hiển thị / xảy ra trên màn hình sau thao tác |
+| `- [ ]` | Case này **phải** được vai trò đó validate; tick `[x]` khi PASS |
+| *(ô trống)* | Vai trò không áp dụng |
+| ⚠︎ | Spec im lặng — cần owner chốt trước khi validate |
+
+**Vai trò:** SA = Solution Architect · OPS = DevOps · BA = Business Analyst · SEC = Security · DEV = Developer · QA = QA/Tester.
+**Taxonomy:** HP (luồng chính) · BD (biên/giới hạn) · ER (tình huống lỗi) · NET (mất mạng/sự cố hạ tầng) · SYNC (nhiều máy/thiết bị) · UI (trình bày) · SEC (bảo mật) · QA (khả kiểm).
+
+---
+
+# A. BYOK API keys vault
+
+## F01 · Danh sách & hiển thị
+
+**Trace:** BE `GET /api-keys` — fetch riêng, KHÔNG nằm trong `/sync`.
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F01-C1 | **HP:** Mở `/settings` → nhóm BYOK vault, nhìn các row key | Key liệt kê theo từng provider; key LUÔN ở dạng che (vd `sk-…abc`), không bao giờ hiện đủ chuỗi | | | | - [ ] | - [ ] | - [ ] | |
+| F01-C2 | **SA:** Mở vault khi mạng chậm — quan sát nhóm vault tải; sau đó lưu key liên tiếp nhiều lần cho cùng provider | Vault tải độc lập, không chờ phần settings khác; lần lưu sau cùng luôn thắng — KHÔNG bao giờ hiện dialog xung đột cho vault | - [ ] | | | | - [ ] | | last-write-wins, không 409 cho resource này (audit) |
+| F01-C3 | **UI:** Lần đầu mở vault khi dữ liệu chưa tải; rồi mở vault của tài khoản chưa từng thêm key | Skeleton shimmer khi tải; khi chưa có key → empty state rõ ràng, không ô trống lạ | | | - [ ] | | - [ ] | - [ ] | |
+| F01-C4 | **BD:** Thêm đủ 4 provider (gemini/openai/claude/custom) rồi mở lại vault | Render đúng 4 row, mỗi row gắn đúng provider của nó, không trộn lẫn | | | | | - [ ] | - [ ] | |
+| F01-C5 | **SYNC:** Đổi key trên máy A → máy B (cùng account) mở `/settings` và bấm Sync pull | Vault máy B hiển thị đúng như máy A; bấm sync không làm vault lỗi/trùng — key vault được lấy từ nguồn riêng, không nằm trong dữ liệu sync | - [ ] | | | - [ ] | - [ ] | - [ ] | Kiểm bằng hành vi hiển thị trên cả 2 máy |
+
+## F02 · Thêm key / Overwrite
+
+**Trace:** BE `POST /api-keys` `{provider, api_key, base_url?, model?, set_active}` — validate bắt buộc khi lưu (atomic replace).
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F02-C1 | **HP:** Bấm thêm key, chọn gemini/openai/claude, dán key hợp lệ, tích đặt làm mặc định → Lưu | Lưu thành công; key được validate pass trước khi vào vault; row mới hiện kèm badge mặc định đúng chỗ `set_active` | | | - [ ] | | - [ ] | - [ ] | |
+| F02-C2 | **HP:** Chọn provider `custom` + điền base_url hợp lệ (OpenAI-compatible) → Lưu; rồi lặp lại nhưng bỏ trống base_url | Điền đủ → lưu ok; thiếu base_url → chặn lưu, thông báo lỗi ngay dưới ô base_url | | | - [ ] | | - [ ] | - [ ] | BE-33 |
+| F02-C3 | **ER:** Dán key bị provider từ chối → Lưu | Màn hiện thông báo lỗi key không hợp lệ ngay trong form; key cũ trong vault vẫn giữ nguyên (atomic); form không mất giá trị | - [ ] | | - [ ] | | - [ ] | - [ ] | `KEY_VALIDATION_FAILED` |
+| F02-C4 | **ER:** Lưu key khi provider tạm không truy cập được | Màn hiện *"Provider temporarily unreachable"*; row key KHÔNG bị đánh dấu invalid | | | - [ ] | | - [ ] | - [ ] | `502 UPSTREAM_AI_ERROR` |
+| F02-C5 | **HP:** Nhập key mới cho provider đã có key sẵn → Lưu | Confirm dialog hiện TRƯỚC khi ghi đè; hủy dialog → không đổi gì | | | - [ ] | | - [ ] | - [ ] | |
+| F02-C6 | **SEC:** Thêm key xong, mở DevTools console xem log (case SEC duy nhất dùng DevTools) | Console KHÔNG có chuỗi key nào; key trên UI luôn ở dạng che | | | | - [ ] | - [ ] | - [ ] | Key mã hóa AES-256-GCM phía BE, không log key |
+| F02-C7 | **ER:** Lưu với provider không được hỗ trợ | Màn hiện inline lỗi "provider không được hỗ trợ"; vault không tạo row rác | | | | | - [ ] | - [ ] | `400 UNSUPPORTED_PROVIDER` |
+| F02-C8 | **BD:** Lần lượt dán key format sai của từng loại (sk-…, AIza…, sk-ant-…) | Màn hiện thông báo validate tương ứng từng provider, không lưu — màn hình validate là authority hiển thị | | | | | - [ ] | - [ ] | |
+| F02-C9 | **BD:** Dán key có khoảng trắng đầu/cuối → Lưu; rồi dán key toàn khoảng trắng | Có khoảng trắng thừa → được trim và lưu ok; toàn space → chặn lưu với thông báo | | | | | - [ ] | - [ ] | |
+| F02-C10 | **BD:** Lưu key để trống ô model; rồi lưu với model tự chế → dùng extension stream | Để trống → lưu ok (hệ thống tự dùng model mặc định); model lạ → chấp nhận lưu; stream với model không tồn tại → extension hiện lỗi "provider unreachable", không có lỗi whitelist model | | | - [ ] | | - [ ] | - [ ] | BE-33 bỏ whitelist |
+| F02-C11 | **BD:** Điền base_url sai protocol (http, không https) hoặc địa chỉ không truy cập được → Lưu | Màn hiện "provider temporarily unreachable" — KHÔNG đánh dấu key invalid | | | | - [ ] | - [ ] | - [ ] | SSRF guard §10.7 |
+| F02-C12 | **BD:** Điền base_url trỏ nội bộ (localhost / 169.254.169.254 metadata) → Lưu | Hệ thống chặn (SSRF guard); thông báo lỗi hiển thị KHÔNG tiết lộ chi tiết hạ tầng | | | | - [ ] | - [ ] | - [ ] | |
+| F02-C13 | **NET:** Bấm validate liên tục quá nhiều lần | Nút disable + đếm ngược, kèm thông báo "quá nhiều lần thử, thử lại sau X" | | - [ ] | | | - [ ] | - [ ] | |
+| F02-C14 | **UI:** Nhìn form khi validate đang chạy; fail rồi sửa lại; bấm Lưu 2 lần thật nhanh | Spinner trên nút khi đang chạy; fail → form giữ nguyên giá trị; double-submit bị chặn, chỉ lưu 1 lần | | | | | - [ ] | - [ ] | |
+
+## F03 · Test Key & Re-validate
+
+**Trace:** BE `POST /api-keys/test` (probe BE-33), `POST /api-keys/{provider}/validate`.
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F03-C1 | **HP:** Điền key vào form (chưa lưu) → bấm "Test Key" | Kết quả pass/fail hiện ngay tại form; vault KHÔNG thay đổi gì (không thêm row, không đổi key cũ) | | | - [ ] | | - [ ] | - [ ] | |
+| F03-C2 | **HP:** Nhìn vault có key chưa từng validate hoặc >30 ngày chưa validate | Row đó hiện badge cảnh báo stale + nút "Re-validate" | | | - [ ] | | - [ ] | - [ ] | |
+| F03-C3 | **ER:** Bấm Re-validate lặp lại quá nhiều lần | Nút disable + đếm ngược, thông báo "quá nhiều lần thử" | | - [ ] | | - [ ] | - [ ] | - [ ] | |
+| F03-C4 | **BD:** Bấm Re-validate với key vẫn hợp lệ | Badge stale biến mất, ngày "validate gần nhất" cập nhật | | | | | - [ ] | - [ ] | |
+| F03-C5 | **BD:** Bấm Re-validate với key đã bị provider thu hồi | Màn hiện thông báo key bị từ chối; badge đổi thành trạng thái invalid + hướng dẫn thay key | | | | | - [ ] | - [ ] | `KEY_VALIDATION_FAILED` |
+| F03-C6 | **BD:** Điền vào form 1 key KHÁC key đã lưu → bấm Test Key | Kết quả probe đúng key đang trong form (không phải key đã lưu trong vault) | | | | | - [ ] | - [ ] | |
+
+## F04 · Xóa key
+
+**Trace:** BE `DELETE /api-keys/{provider}` — `400 NO_ACTIVE_API_KEY` trả về bởi `/ai/stream` sau khi default bị xóa.
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F04-C1 | **HP:** Bấm xóa key đang là default | Warning dialog "default sẽ reset về None"; xác nhận → key mất khỏi vault | | | - [ ] | | - [ ] | - [ ] | |
+| F04-C2 | **HP:** Sau khi xóa default, dùng extension stream → bấm liên kết lỗi trên extension | Stream báo lỗi "chưa có key active"; deep-link mở đúng trang `/settings` vault trên portal | | | | | - [ ] | - [ ] | `NO_ACTIVE_API_KEY` |
+| F04-C3 | **ER:** Trên máy B, bấm xóa key đã bị xóa từ máy A rồi refresh vault | Màn sạch sẽ — key biến mất, không hiện lỗi lạ, không crash | | | | | - [ ] | - [ ] | `404 API_KEY_NOT_FOUND` hiển thị nhẹ nhàng |
+| F04-C4 | **BD:** Xóa key KHÔNG phải default | Default của provider khác giữ nguyên; không hiện warning | | | | | - [ ] | - [ ] | |
+| F04-C5 | **BD:** Xóa key rồi thêm lại cùng provider trong ~1 phút | Vault hiển thị state sạch — không stale badge sai, không row mồ côi | | | | | - [ ] | - [ ] | |
+| F04-C6 | **SYNC:** Xóa key trên máy A → máy B dùng extension stream lần kế | Stream máy B báo lỗi "chưa có key active" như máy A | - [ ] | | | | - [ ] | - [ ] | |
+
+---
+
+# B. Cấu hình hành vi AI & hiển thị
+
+## F05 · Kiểu trình bày extension (presentation_mode)
+
+**Trace:** BE-36 Live (`bubble` \| `side_panel`, default `bubble`) — sync qua settings + `/sync`.
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F05-C1 | **HP:** Trong nhóm "Kiểu trình bày", chọn Bong bóng chat / Side panel → lưu; mở extension sau khi sync | Lưu thành công; extension chuyển đúng kiểu đã chọn sau sync | - [ ] | | - [ ] | | - [ ] | - [ ] | |
+| F05-C2 | **ER:** Gửi giá trị enum sai từ client lỗi | Màn hiện inline lỗi ở nhóm Kiểu trình bày, không lưu, UI không kẹt | | | | | - [ ] | - [ ] | |
+| F05-C3 | **SYNC:** Máy A chọn bubble, máy B chọn side_panel → cả 2 mở lại settings sau sync | Giá trị lưu sau cùng thắng; cả 2 máy hiển thị CÙNG 1 giá trị, không lật qua lại; không còn giá trị "cục bộ mỗi máy" | - [ ] | | | | - [ ] | - [ ] | FE đã bỏ device-local fallback (GAP-08) |
+| F05-C4 | **BD:** Đổi kiểu trình bày trong lúc extension đang stream | Stream hiện tại giữ nguyên không ngắt (xem file 02 F10-C8) | - [ ] | | | | - [ ] | | |
+
+## F06 · Persona & Explanation level
+
+**Trace:** persona `general|student|researcher|accessibility|language_learner` (BE-35); explanation `simple|standard|expert` độc lập.
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F06-C1 | **HP:** Mở nhóm Persona → chọn từng option; hỏi câu AI mới sau khi chọn | 5 persona option, mỗi option 1 dòng mô tả; chọn → lưu; turn AI mới phản ánh đúng persona | | | - [ ] | | - [ ] | - [ ] | |
+| F06-C2 | **HP:** Đổi Explanation level (simple/standard/expert) giữ nguyên persona; thử lần lượt các combo | Explanation level đổi độc lập persona; cả 5×3 = 15 combo đều lưu được | | | - [ ] | | - [ ] | - [ ] | |
+| F06-C3 | **ER:** Gửi giá trị enum lạ từ client lỗi | Màn hiện inline lỗi; trang settings vẫn dùng được, không kẹt | | | | - [ ] | - [ ] | - [ ] | |
+| F06-C4 | **BD:** Đổi persona giữa lúc turn AI đang chạy | Turn đang chạy giữ persona cũ; turn mới áp persona mới | | | | | - [ ] | - [ ] | |
+
+## F07 · Dwell tracking (hỗ trợ theo giây)
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F07-C1 | **HP:** Toggle "Dwell tracking" (mặc định bật) + "Proactive assistance" + chọn sensitivity low/medium/high → lưu | Lưu ok; extension hỗ trợ chủ động theo ngưỡng 45/25/15s tương ứng low/med/high | | | - [ ] | | - [ ] | - [ ] | |
+| F07-C2 | **SYNC:** Tắt dwell → máy extension sync pull | Chip dwell trên extension ngừng hiện sau sync | | | | | - [ ] | - [ ] | |
+| F07-C3 | **BD:** Tắt dwell nhưng bật proactive assistance → quan sát extension | Không còn chip dwell, không đo thời gian đọc; quan sát insight chip có phụ thuộc dwell không — hiện trạng cần xác nhận | | | | | - [ ] | | ⚠︎ cần owner chốt phụ thuộc nào cái nào |
+| F07-C4 | **ER:** Gửi sensitivity giá trị lạ từ client lỗi | Màn hiện inline lỗi, không lưu | | | | | - [ ] | - [ ] | |
+
+## F08 · Gaze tracking (webcam)
+
+**Trace:** `web-dashboard.md` §4.3 · `features/gaze-adaptive-assistance.md` · ADR-18 — `gaze_assist_enabled` default TẮT.
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F08-C1 | **HP:** Bật "Gaze tracking" lần đầu tiên | Consent card camera hiện TRƯỚC khi lưu — nêu rõ: chạy local, không lưu ảnh, tắt được mọi lúc; chỉ sau khi đồng ý setting mới được lưu | | | - [ ] | - [ ] | - [ ] | - [ ] | |
+| F08-C2 | **HP:** Đồng ý consent → làm theo hướng dẫn trên màn hình | Hướng dẫn calibration 13 điểm + màn test; chọn độ nhạy low/med/high; heatmap là tùy chọn | | | | | - [ ] | - [ ] | |
+| F08-C3 | **BD:** Từ chối quyền camera ở prompt của trình duyệt | Trang hiện hướng dẫn xử lý (không crash); engine KHÔNG bật | | | | | - [ ] | - [ ] | |
+| F08-C4 | **HP:** Bật Privacy Mode khi gaze đang bật | Note *"engine tạm dừng"* hiện cạnh toggle; engine pause và buffer xóa | | | | - [ ] | - [ ] | - [ ] | |
+| F08-C5 | **BD:** Trong consent card, bấm từ chối | Setting KHÔNG được lưu; toggle quay về OFF | | | | - [ ] | - [ ] | - [ ] | |
+| F08-C6 | **BD:** Bật gaze trên máy A (đã consent) → máy B sync sang ON → quan sát máy B | Hiện trạng cần xác nhận: máy B có bắt đầu camera ngay hay hiện consent lại | | | | - [ ] | - [ ] | | ⚠︎ cần owner chốt (consent per-device khuyến nghị) |
+| F08-C7 | **BD:** Tắt gaze khi engine đang chạy | Camera release ngay — đèn camera máy tắt, engine dừng ngay trên trang | | | | | - [ ] | - [ ] | |
+| F08-C8 | **SEC:** Bật rồi tắt gaze, theo dõi indicator webcam của hệ điều hành | Indicator OS bật đúng khi engine chạy, tắt khi pause/tắt | | | | - [ ] | - [ ] | - [ ] | |
+| F08-C9 | **QA:** Calibration xong rồi đổi màn hình/độ phân giải khác | Prompt recalibrate xuất hiện | | | | | - [ ] | - [ ] | |
+
+## F09 · Auto-gen quiz & Re-render
+
+**Trace:** `auto_quiz_enabled` default `false` (BE-36) · re-render pretext (ADR-20 GO, pinned 1.0.0) + `AccessibilityProfile` (dyslexia_font, font_size_delta -8..24, line_spacing 1..3, bionic_reading, high_contrast).
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F09-C1 | **HP:** Nhìn toggle Auto-gen quiz lúc đầu; bật → đọc bài đạt điều kiện | Mặc định TẮT; bật → hệ thống tự gen quiz theo nội dung + thời gian đọc, 1 lần/bài | | | - [ ] | | - [ ] | - [ ] | |
+| F09-C2 | **HP:** Bật Re-render + điền các ô profile accessibility đúng giới hạn; rồi thử nhập ngoài giới hạn | Đúng giới hạn → lưu ok; ngoài giới hạn → màn hiện inline lỗi, không lưu | | | | | - [ ] | - [ ] | |
+| F09-C3 | **HP:** Bật re-render trên trang, thu phóng/đổi màn hình, tắt rồi bật lại nhanh | Bionic paint từng dòng pretext đúng font — chữ không bị browser wrap lại; đổi DPR → overlay tự vẽ lại nét; bật/tắt lại không đè 2 lớp, không lỗi cache | - [ ] | | | | - [ ] | - [ ] | ADR-20 (gates fonts.load + clearCache) |
+| F09-C4 | **HP:** Tắt re-render trên trang đang overlay | Trang phục hồi tức thì (không có độ trễ cảm nhận được) | | | | | - [ ] | - [ ] | |
+| F09-C5 | **BD:** Kéo font size về đúng biên -8 và +24; rồi thử -9 và +25 | Biên -8/+24 → nhận; -9/+25 → màn hiện inline lỗi | | | | | - [ ] | - [ ] | |
+| F09-C6 | **BD:** Đặt line_spacing đúng biên 1 và 3; rồi thử 0 và 4 | Biên 1/3 → nhận; 0/4 → màn hiện inline lỗi | | | | | - [ ] | - [ ] | |
+| F09-C7 | **BD:** Bật overlay trên trang có ảnh / code block / iframe | Các element đó giữ nguyên native, không bị vẽ đè | | | | | - [ ] | - [ ] | ADR-20 constraint |
+| F09-C8 | **BD:** Bật overlay trên trang tiếng Ả Rập RTL | Chiều cao dòng giữ parity (paint theo pretext) — layout không trôi | | | | | - [ ] | - [ ] | ADR-20 test |
+| F09-C9 | **BD:** Bật overlay trên trang SPA (React) rồi cho trang re-render; tắt toggle | Overlay không làm host trang crash; tắt toggle → sạch hoàn toàn | | | | | - [ ] | - [ ] | |
+| F09-C10 | **SYNC:** Cấu hình profile accessibility trên máy A → máy B mở `/settings` | Máy B hiển thị cùng typography — sync đủ profile | - [ ] | | | | - [ ] | - [ ] | |
+
+---
+
+# C. Quyền riêng tư
+
+## F10 · Quyền truy cập (4 checkbox — FE-39)
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F10-C1 | **HP:** Thử bỏ tích checkbox "đọc nội dung trang" | Checkbox disabled, luôn bật — không thể bỏ | | | - [ ] | | - [ ] | - [ ] | |
+| F10-C2 | **HP:** Bật ☐ "thời gian đọc/lịch sử"; ☐ "camera gaze" lần đầu; bỏ ☐ "cá nhân hóa" | Dwell → lưu setting dwell; gaze lần đầu → consent card hiện TRƯỚC khi lưu; cá nhân hóa revoke → prompt hướng dẫn deep-link xóa dữ liệu | | | | | - [ ] | - [ ] | |
+| F10-C3 | **HP:** Bấm lưu rồi nhìn ngay các checkbox; bật gaze khi Privacy Mode ON | Checkbox disabled tạm thời trong lúc lưu đang chạy; gaze + Privacy Mode ON → note *"engine tạm dừng"* | | | | | - [ ] | - [ ] | |
+| F10-C4 | **BD:** Bật nhanh 2 checkbox cùng lúc | Cả 2 được lưu tuần tự — không race, không mất thay đổi, không lỗi xung đột phiên bản | | | | | - [ ] | - [ ] | |
+| F10-C5 | **BD:** Bỏ tích "cá nhân hóa" (revoke) | Prompt chỉ có deep-link tới Delete history + highlight deletion — KHÔNG tự xóa gì | | | - [ ] | - [ ] | - [ ] | - [ ] | |
+| F10-C6 | **SEC:** Sau revoke, hỏi câu AI mới trên domain đã đọc trước đó | Turn sau KHÔNG dùng lịch sử cá nhân hóa — hiệu lực tức thời | | | | - [ ] | - [ ] | - [ ] | |
+
+## F11 · Privacy Mode
+
+**Trace:** `privacy_mode_enabled` — TẮT → confirm dialog; ON → chat/quiz mới ephemeral (admission-time).
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F11-C1 | **HP:** Gạt Privacy Mode TẮT | Confirm dialog *"Turn Privacy Mode off? New conversations and reading history will be saved from now on."*; xác nhận → banner phiên hiện trạng thái mới | | | - [ ] | | - [ ] | - [ ] | |
+| F11-C2 | **HP:** Bật Privacy Mode ON → mở chat/quiz mới; trong khi có turn đang stream | Chat/quiz MỚI là ephemeral; turn đang stream không bị ảnh hưởng (vẫn hoàn tất như cũ) | - [ ] | | - [ ] | | - [ ] | - [ ] | |
+| F11-C3 | **HP:** Mở lại dữ liệu cũ; bấm feedback trên turn ephemeral | Dữ liệu cũ vẫn truy cập được; feedback trên ephemeral turn hiện thông báo không tìm thấy — không crash | | | - [ ] | - [ ] | - [ ] | - [ ] | `404 MESSAGE_NOT_FOUND` hiển thị nhẹ nhàng |
+| F11-C4 | **HP:** Bật Consent ON + Privacy Mode ON → nhìn note hiển thị | Note *"Privacy Mode is on — new reading data won't be recorded"*; 2 flag độc lập, không chèn nhau | | | - [ ] | | - [ ] | - [ ] | |
+| F11-C5 | **BD:** Bật Privacy Mode giữa conversation đang mở → quan sát turn hiện tại | Hiện trạng cần xác nhận: turn hiện tại persist hay ephemeral — admission semantics phải rõ | | | | - [ ] | - [ ] | | ⚠︎ cần owner chốt |
+| F11-C6 | **BD:** Privacy Mode ON → gen quiz, để ~30 phút rồi mở lại | Quiz không còn xem được — màn empty state "no longer available" | | | | | - [ ] | - [ ] | TTL Redis ~30 phút (file 08 F06-C3) |
+| F11-C7 | **BD:** Nhìn nhóm Privacy Mode và nhóm Data Protection trong `/settings` | Privacy Mode KHÔNG đồng nghĩa "không lưu lịch sử" — 2 toggle tách bạch ở 2 nhóm riêng | - [ ] | | - [ ] | | - [ ] | | |
+| F11-C8 | **SYNC:** Bật Privacy Mode máy A → máy B mở extension | Extension máy B hiện banner phiên đúng | - [ ] | | | | - [ ] | - [ ] | |
+
+## F12 · Domain blacklist
+
+**Trace:** `web-dashboard.md` §4.3 — tag input + wildcard; 100 mục × 255 ký tự, không URL, không `/`/`:`; PATCH settings + `/sync`.
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F12-C1 | **HP:** Gõ domain vào tag input → Enter → lưu; mở extension trên domain đó | Chip domain hiện trong list; extension chặn domain ngay sau lưu | | | - [ ] | | - [ ] | - [ ] | |
+| F12-C2 | **HP:** Thêm `*.bank.com` rồi thêm `bank.com` (exact); thử extension trên subdomain | Wildcard lưu ok và match subdomain; không wildcard thì chỉ match exact | | | | - [ ] | - [ ] | - [ ] | |
+| F12-C3 | **BD:** Dán URL đầy đủ (`https://…`, có `/` hoặc `:`); thêm tới vượt 100 mục hoặc domain >255 ký tự | Từ chối rõ ràng ngay tại input với thông báo cụ thể; không lưu mục sai | | | | | - [ ] | - [ ] | |
+| F12-C4 | **BD:** Thêm domain trùng (exact trùng + overlap với wildcard có sẵn) | Hiện trạng cần xác nhận: dedupe im lặng hay cảnh báo trùng | | | | | - [ ] | | ⚠︎ cần owner chốt |
+| F12-C5 | **BD:** Nhập domain CHỮ HOA / idn (có dấu tiếng Việt) | Hiện trạng cần xác nhận: chip có được normalize trước khi lưu | | | | - [ ] | - [ ] | | ⚠︎ cần owner chốt |
+| F12-C6 | **ER:** Thêm vào blacklist domain mà extension đang stream | Hiện trạng cần xác nhận: stream hiện tại bị cắt ngay hay được chạy xong | | | | - [ ] | - [ ] | | ⚠︎ cần owner chốt |
+| F12-C7 | **SEC:** Bypass client-side bằng cách sửa settings qua console (case SEC dùng DevTools) | Server vẫn chặn domain bằng thông báo blacklist — không qua được; defense-in-depth | | | | - [ ] | - [ ] | - [ ] | `DOMAIN_BLOCKED_BY_PRIVACY` chặn server-side |
+| F12-C8 | **SYNC:** Thêm domain blacklist máy A → máy B sync pull | Gate áp dụng ngay trên máy B | - [ ] | | | | - [ ] | - [ ] | |
+| F12-C9 | **UI:** Gõ rồi Enter tạo chip; bấm nút x trên chip để remove; paste nhiều domain cách nhau cùng lúc | Tag input hoạt động: Enter tạo chip, x remove; paste nhiều domain → hiện trạng cần xác nhận | | | - [ ] | | - [ ] | | ⚠︎ cần owner chốt |
+
+## F13 · Data Protection mode & Personalization consent
+
+**Trace:** `data_protection_mode` (preflight Feature H) · `personalization_consent` (opt-in unchecked, purpose text đủ 2 mục đích, revoke deep-link-only) · ADR-14.
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F13-C1 | **HP:** Bật Data Protection mode → gửi nội dung nhạy cảm từ mọi surface | Preflight chặn mặc định với thông báo trên màn hình | - [ ] | | - [ ] | - [ ] | - [ ] | - [ ] | |
+| F13-C2 | **HP:** Mở nhóm Personalization Consent lúc đầu; đọc purpose text | Consent mặc định chưa tích; purpose text nêu đủ 2 mục đích: (a) điều chỉnh mức chi tiết/cách giải thích, (b) cải thiện gợi ý chủ động | | | - [ ] | - [ ] | - [ ] | - [ ] | |
+| F13-C3 | **HP:** Bỏ tích consent (revoke) | Prompt *"Delete personalization-related data?"* chỉ deep-link tới Delete history + highlight deletion — KHÔNG tự xóa | | | - [ ] | - [ ] | - [ ] | - [ ] | |
+| F13-C4 | **HP:** Bật/tắt consent rồi nhìn Data Protection mode (và ngược lại) | 2 thứ độc lập — đổi 1 bên không đổi bên kia | - [ ] | | - [ ] | | - [ ] | - [ ] | |
+| F13-C5 | **BD:** Consent ON khi Privacy Mode ON → nhìn note | Note *"new reading data won't be recorded"* — 2 flag không mâu thuẫn | | | - [ ] | | - [ ] | - [ ] | |
+| F13-C6 | **BD:** Tắt Data Protection → gửi nội dung nhạy cảm; rồi thử domain trong blacklist | Không còn preflight chặn nội dung; nhưng domain blacklist VẪN bị chặn (tính năng khác, policy khác) | | | | - [ ] | - [ ] | - [ ] | |
+| F13-C7 | **SEC:** Sau revoke consent, đọc tiếp domain cũ rồi so sánh gợi ý chủ động | Mọi tín hiệu cá nhân hóa (pair user×domain) ngừng dùng ngay — không còn gợi ý theo domain cũ | | | | - [ ] | - [ ] | - [ ] | |
+
+## F14 · Privacy Center
+
+**Trace:** `web-dashboard.md` §4.3 — 3 destructive actions, confirm riêng + scope đúng + backup disclosure.
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F14-C1 | **HP:** Bấm "Delete All History" → confirm; mở lại dashboard và 1 hội thoại cũ | Lịch sử đọc trống; URL trong hội thoại được ẩn/quy nạp — hội thoại KHÔNG bị xóa | - [ ] | | - [ ] | | - [ ] | - [ ] | |
+| F14-C2 | **HP:** Bấm "Delete All Conversations" (có 1 hội thoại đang stream từ extension) → confirm | Dialog xác nhận; kết quả hiện số hội thoại đã xóa + dòng *"…{n} conversation(s) were still streaming and were not deleted."* | | | - [ ] | | - [ ] | - [ ] | |
+| F14-C3 | **HP:** Bấm "Delete My Account" | Điều hướng sang flow xóa tài khoản ở trang Tài khoản (§4.1) — KHÔNG xóa ngay tại đây | | | - [ ] | | - [ ] | - [ ] | |
+| F14-C4 | **HP:** Đọc kỹ từng confirm dialog của 3 action | Mỗi confirm nêu đúng phạm vi xóa + backup disclosure | | | - [ ] | - [ ] | - [ ] | - [ ] | `FR-HIS-10` semantics |
+| F14-C5 | **HP:** Tìm Export notes + Export GDPR từ Privacy Center | Deep-link đúng tới 2 tính năng export | | | | | - [ ] | - [ ] | |
+| F14-C6 | **BD:** Cho extension ghi reading record trong lúc bấm Delete All History | Record ghi SAU khi xóa vẫn được ghi mới — lịch sử tiếp tục từ đó, không mất liên tục | | | | | - [ ] | - [ ] | |
+| F14-C7 | **BD:** Bấm Delete All Conversations khi extension đang stream → đợi stream xong rồi nhìn lại hội thoại đó | Số "still streaming" đếm đúng; hậu quả với hội thoại sau khi stream xong — hiện trạng cần xác nhận | | | | | - [ ] | - [ ] | ⚠︎ cần owner chốt |
+| F14-C8 | **BD:** Bấm 2 nút destructive gần như đồng thời | Nút còn lại bị disable trong lúc thao tác kia đang chạy (guard UI) | | | | | - [ ] | - [ ] | |
+| F14-C9 | **SYNC:** Xóa all history máy A → máy B pull tombstones → mở dashboard B | Dashboard B trống; extension B không còn context của trang đã xóa | | | | | - [ ] | - [ ] | |
+| F14-C10 | **SEC:** Sau delete-all, mở admin feedback | Feedback KHÔNG còn dữ liệu gắn nội dung user — chỉ aggregate | | | | - [ ] | - [ ] | | |
+
+---
+
+# D. Rules PATCH settings (toàn cục)
+
+## F15 · Rules PATCH settings
+
+**Trace:** `web-dashboard.md` §4.3 — `{version}` + `409 SETTINGS_VERSION_CONFLICT`; không gửi `id`/`updated_at`/null; accessibility gửi đủ object; BE chọn model default khi chỉ đổi provider.
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F15-C1 | **HP:** Mở `/settings` trên 2 máy, đổi KHÁC nhau rồi lưu cả 2 gần như đồng thời → nhìn máy lưu sau | Thiết bị khác vừa lưu thay đổi → hiện dialog cho chọn **giữ bản của tôi / bản mới** (kèm nội dung bản trên server) — KHÔNG ghi đè tự động | - [ ] | | - [ ] | | - [ ] | - [ ] | `SETTINGS_VERSION_CONFLICT` diễn đạt qua dialog resolve |
+| F15-C2 | **HP:** Tìm trong toàn bộ `/settings`: không có ô nào nhập/hiện id hay thời gian cập nhật hệ thống; bật đồng thời nhiều tùy chọn accessibility (font size + line spacing + bionic) rồi lưu | Mọi thay đổi lưu trọn vẹn sau reload — không mất tùy chọn nào; các trường hệ thống không bao giờ xuất hiện dưới dạng ô nhập trong UI | | | | | - [ ] | - [ ] | |
+| F15-C3 | **HP:** Đổi CHỈ provider, để nguyên ô model → lưu | Lưu thành công — không còn thông báo "model không được hỗ trợ" khi lưu; hệ thống tự dùng model default của provider | - [ ] | | | | - [ ] | | `UNSUPPORTED_MODEL` đã retired (BE-33) |
+| F15-C4 | **ER:** Provider custom thiếu base_url hợp lệ rồi stream → nhìn màn hình lỗi | Thông báo "cặp provider-model không hợp lệ" + gợi ý lưu lại key với base_url; settings tự tải lại giá trị mới sau lỗi | | | | | - [ ] | - [ ] | `INVALID_PROVIDER_MODEL_PAIR` → inline + refetch |
+| F15-C5 | **UI:** Tải trang `/settings` lần đầu (cache rỗng), nhìn kỹ các control | Mọi control hiện skeleton TRƯỚC; KHÔNG flash giá trị default rồi đổi — giá trị chỉ render khi dữ liệu sẵn sàng (hydration gate) | | | | | - [ ] | - [ ] | |
+| F15-C6 | **BD:** 2 thiết bị lưu gần như đồng thời → nhìn cả 2 màn | Đúng 1 bên nhận dialog xung đột để chọn; thay đổi của bên kia không mất im lặng | - [ ] | | - [ ] | | - [ ] | - [ ] | |
+| F15-C7 | **BD:** Trong dialog xung đột, chọn "giữ bản mới (server)" → reload settings | Thay đổi local mất CÓ CHỦ ĐÍCH (user tự chọn); sau reload hiển thị đúng bản server | | | | | - [ ] | - [ ] | |
+| F15-C8 | **BD:** Lưu settings liên tục ~20 lần | Không bị khóa vĩnh viễn, không sinh xung đột phiên bản tự tìm ra — mỗi lần lưu đều ăn theo bản mới nhất | | - [ ] | | | - [ ] | - [ ] | |
+| F15-C9 | **SEC:** Đăng nhập 2 user khác nhau trên 2 trình duyệt → so sánh settings | Settings chỉ áp dụng cho user đang đăng nhập; không user nào thấy/thay đổi được settings của nhau | | | | - [ ] | - [ ] | - [ ] | |
+
+---
+
+# E. `/preferences`
+
+## F16 · Theme đen/trắng
+
+**Trace:** `web-dashboard.md` §4.4 — dark/light tokens, persist local, áp tức thời + (sync) extension surfaces.
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F16-C1 | **HP:** Đổi theme dark/light trong `/preferences` → reload trang | Áp tức thời toàn portal; persist — reload giữ đúng theme đã chọn | | | - [ ] | | - [ ] | - [ ] | |
+| F16-C2 | **HP:** Đổi theme → mở popup/side panel extension | Extension surfaces hiển thị đúng theme đã chọn | - [ ] | | | | - [ ] | - [ ] | |
+| F16-C3 | **UI:** Đặt theme dark rồi load portal từ đầu | Không FOUC (flash trắng→đen) khi load | | | | | - [ ] | - [ ] | |
+| F16-C4 | **BD:** Chuyển dark mode → xem chart và ảnh sản phẩm | Chart/ảnh vẫn đọc được trong dark mode | | | | - [ ] | - [ ] | - [ ] | |
+| F16-C5 | **BD:** Đổi theme máy A → máy B mở lại `/preferences` | Hiện trạng cần xác nhận: theme có sync sang máy khác không (persist local) | - [ ] | | | | - [ ] | | ⚠︎ cần owner chốt (spec nói "qua sync" cho extension surfaces) |
+
+## F17 · UI Language
+
+**Trace:** `ui_language` vi (default)/en — runtime switch i18next, tách `target_language`; ngoài phạm vi → `400 UNSUPPORTED_LANGUAGE`.
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F17-C1 | **HP:** Đổi ngôn ngữ vi↔en trong `/preferences` → đi qua `/login`, `/register` | Switch runtime KHÔNG reload trang; toàn portal đổi ngôn ngữ; `/login`, `/register` có copy cả 2 ngôn ngữ | | | - [ ] | | - [ ] | - [ ] | |
+| F17-C2 | **ER:** Gửi `ui_language` ngoài {vi,en} từ client lỗi | Màn hiện thông báo "ngôn ngữ không được hỗ trợ", không lưu | | | | | - [ ] | - [ ] | `400 UNSUPPORTED_LANGUAGE` |
+| F17-C3 | **HP:** Đổi UI language rồi xem ngôn ngữ dịch của AI | Đổi UI language KHÔNG đổi target_language dịch (8 ngôn ngữ) — 2 setting tách bạch | | | - [ ] | | - [ ] | - [ ] | |
+| F17-C4 | **BD:** Đổi vi↔en liên tục thật nhanh | Không kẹt giao diện, không lỗi key missing | | | | | - [ ] | - [ ] | |
+| F17-C5 | **QA:** Quét toàn portal ở cả 2 ngôn ngữ | Không key raw lộ ra màn hình (vd `settings.xxx`) | | | | | - [ ] | - [ ] | |
+
+---
+
+## Tổng kết file
+
+- 17 chức năng · **121 case**.
+- Case cần owner chốt: F07-C3, F08-C6, F11-C5, F12-C4, F12-C5, F12-C6, F12-C9, F14-C7, F16-C5.
+- Điểm rủi ro validate cao nhất: F02/F03 (BYOK semantics), F15 (version conflict), F12 (blacklist security), F09-C3 (pretext gates).
+- Mọi case đều thực hiện được bằng thao tác trên giao diện; docs BE chỉ dùng làm căn cứ cho kỳ vọng hiển thị.

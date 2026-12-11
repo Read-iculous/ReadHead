@@ -1,0 +1,170 @@
+# Validation Checklist — 04 · Web Portal — Trang public & Auth
+
+> **Phạm vi:** 7 route không cần đăng nhập: `/register`, `/login`, `/forgot-password`, `/reset-password`, `/verify-email`, `/goodbye`, `/connect-extension` (+ OAuth Google/GitHub + kết nối token extension ↔ portal).
+>
+> **Cách test:** MỌI case chạy **trên giao diện FE** — thao tác trực tiếp trên các trang public và đối chiếu những gì hiển thị. Docs BE chỉ là căn cứ cho "Kỳ vọng" (mỗi lỗi BE phải hiển thị thế nào), không test bằng cách gọi API.
+>
+> **Nguồn đối chiếu:**
+> - FE: `web-dashboard.md` §2 (từng route — bảng 5 trạng thái lỗi của `/login`), §6 · `technical/auth-flow.md`
+> - BE: mã lỗi `INVALID_CREDENTIALS`, `EMAIL_ALREADY_EXISTS`, `EMAIL_NOT_VERIFIED`, `USER_SUSPENDED`, rate limit — dùng làm căn cứ kỳ vọng hiển thị
+
+## Quy ước
+
+**Thao tác** = bước người test thực hiện trên giao diện · **Kỳ vọng** = điều phải hiển thị trên màn hình.
+Ô `- [ ]` = phải validate; trống = N/A; ⚠︎ = cần chốt.
+**Môi trường test bắt buộc:** BE chạy JWT mode; Resend API key (nhận email thật); OAuth credentials Google + GitHub (test cả trường hợp chưa cấu hình).
+
+---
+
+## F01 · Đăng ký (`/register`)
+
+**Trace:** FE `web-dashboard.md` §2.1 · BE không trả token khi đăng ký — luôn phải qua bước xác minh email.
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F01-C1 | **HP:** Điền form hợp lệ → bấm Đăng ký | Chuyển sang màn "Check your inbox" (chờ xác minh, hiển thị email đã nhập + nút gửi lại giới hạn 3/giờ) — KHÔNG bao giờ vào thẳng portal | | | - [ ] | | - [ ] | - [ ] | |
+| F01-C2 | **HP:** Gõ mật khẩu, nhìn checklist độ mạnh hiệnlive | Checklist gợi ý hiện theo thời gian thực (độ dài, hoa/thường, số/ký tự) — chỉ mang tính gợi ý | | | - [ ] | | - [ ] | - [ ] | |
+| F01-C3 | **HP:** Bấm link "chuyển sang đăng nhập" | Điều hướng đúng `/login` | | | - [ ] | | - [ ] | - [ ] | |
+| F01-C4 | **ER:** Đăng ký bằng email ĐÃ tồn tại | Thông báo trung tính không tiết lộ: "An account with this email may already exist — try signing in or reset your password." | | | - [ ] | - [ ] | - [ ] | - [ ] | Anti-enumeration |
+| F01-C5 | **ER:** Gửi form thiếu/sai định nghĩa 1 trường | Lỗi hiện inline ĐÚNG dưới trường đó; giá trị đã nhập giữ nguyên | | | | | - [ ] | - [ ] | |
+| F01-C6 | **ER:** Gửi form nhiều lần liên tiếp | Nút bị khóa kèm đếm ngược chờ; hết đếm thì mở lại | | - [ ] | | | - [ ] | - [ ] | |
+| F01-C7 | **BD:** Mật khẩu đúng 8 ký tự (biên dưới) → đăng ký; rồi 7 ký tự; rồi mật khẩu 72 byte; 73 byte | 8 → được nhận; 7 → bị chặn; 72 byte → được; 73 byte → bị chặn rõ ràng | | | | | - [ ] | - [ ] | Đếm theo byte — tiếng Việt có dấu chiếm nhiều byte |
+| F01-C8 | **BD:** Đặt mật khẩu tiếng Việt có dấu | Độ dài được tính thế nào trên checklist gợi ý UI — phải khớp cách đếm của hệ thống ⚠︎ chốt cách hint | | | - [ ] | | - [ ] | - [ ] | ⚠︎ cần owner chốt |
+| F01-C9 | **BD:** Email dài hơn 255 ký tự | Bị chặn với thông báo rõ ở trường email | | | | | - [ ] | - [ ] | |
+| F01-C10 | **BD:** Đăng ký `A@X.com` khi `a@x.com` đã có account | KHÔNG tạo được account thứ 2 — email bị chuẩn hóa trước khi kiểm tra trùng | | | | - [ ] | - [ ] | - [ ] | |
+| F01-C11 | **BD:** Họ tên 150 ký tự → được; 151 ký tự | 150 → nhận; 151 → bị chặn đúng trường Họ tên | | | | | - [ ] | - [ ] | |
+| F01-C12 | **BD:** Dán ký tự NUL vào ô mật khẩu/họ tên | Bị chặn với thông báo rõ, không crash, không gửi form | | | | - [ ] | - [ ] | - [ ] | |
+| F01-C13 | **BD:** Bấm Đăng ký 2 lần thật nhanh | Chỉ gửi 1 lần — spinner hiện, nút khóa, không tạo trùng; giá trị form giữ nguyên | | | | | - [ ] | - [ ] | |
+| F01-C14 | **BD:** Mật khẩu và ô xác nhận khác nhau → bấm gửi | Bị chặn ngay trên trang, không gửi đi | | | | | - [ ] | - [ ] | |
+| F01-C15 | **NET:** Offline → điền và bấm Đăng ký | Banner trung tính + nút gửi bị khóa | | | | | - [ ] | - [ ] | |
+| F01-C16 | **SEC:** So sánh phản hồi đăng ký email có tồn tại vs không tồn tại (thời gian, nội dung) | Không có dấu hiệu nào cho biết email đã tồn tại | | | | - [ ] | - [ ] | - [ ] | |
+| F01-C17 | **SEC:** Bấm vào ô mật khẩu, kiểm autocomplete của trình duyệt | Thuộc tính autocomplete đúng — không bị autofill sai ngữ cảnh | | | | - [ ] | - [ ] | - [ ] | |
+| F01-C18 | **UI:** Đổi ngôn ngữ vi/en + theme → xem toàn trang | Mọi chữ có đủ 2 ngôn ngữ; đúng theme | | | - [ ] | | - [ ] | - [ ] | |
+
+## F02 · Đăng nhập (`/login`)
+
+**Trace:** FE `web-dashboard.md` §2.2 (bảng 5 trạng thái lỗi) · account chưa xác minh được chặn khi đăng nhập.
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F02-C1 | **HP:** Nhập đúng email + mật khẩu (đã xác minh) → Đăng nhập | Vào portal; không thấy token lưu ở đâu trên trình duyệt | - [ ] | | | - [ ] | - [ ] | - [ ] | |
+| F02-C2 | **ER:** Nhập sai mật khẩu | Lỗi inline trung tính "Incorrect email or password." — không tiết lộ ô nào sai; ô email giữ nguyên, ô mật khẩu xóa | | | - [ ] | - [ ] | - [ ] | - [ ] | |
+| F02-C3 | **ER:** Đăng nhập account chưa xác minh email | KHÔNG hiện lỗi chung chung — chuyển sang màn "chờ xác minh" với nút gửi lại email (3/giờ) | | | - [ ] | | - [ ] | - [ ] | |
+| F02-C4 | **ER:** Đăng nhập account bị đình chỉ | Thông báo "Your account has been suspended." + mọi dấu vết phiên cũ trên máy được dọn sạch | | | | - [ ] | - [ ] | - [ ] | |
+| F02-C5 | **ER:** Đăng nhập sai liên tiếp nhiều lần | Thông báo "Too many attempts. Try again in X minutes." + nút khóa kèm đếm ngược phút chính xác | | - [ ] | | | - [ ] | - [ ] | |
+| F02-C6 | **HP:** Đăng nhập thành công khi máy đã cài extension | Kết nối token sang extension tự diễn ra (F07); chưa cài → không có UI kết nối | | | - [ ] | | - [ ] | - [ ] | |
+| F02-C7 | **BD:** Bấm nút hiện/ẩn mật khẩu | Mật khẩu ẩn/hiện đúng; không lộ plaintext lâu hơn cần | | | | - [ ] | - [ ] | - [ ] | |
+| F02-C8 | **BD:** Sai mật khẩu 6 lần liên tiếp | Lần thứ 6 kích hoạt khóa đúng ngưỡng; đếm phút chờ chính xác | | - [ ] | | - [ ] | - [ ] | - [ ] | |
+| F02-C9 | **BD:** Đăng nhập account bị cấm vĩnh viễn (khác đình chỉ tạm) | ⚠︎ Thông báo giống hay khác "suspended"? — chốt nội dung chữ | | | - [ ] | | - [ ] | | ⚠︎ cần owner chốt |
+| F02-C10 | **BD:** Mở sẵn trang login từ trước → account vừa bị đình chỉ ở nơi khác → bấm Đăng nhập | Nhận đúng thông báo bị đình chỉ | | | | - [ ] | - [ ] | - [ ] | |
+| F02-C11 | **NET:** Offline → bấm Đăng nhập | Banner trung tính + nút khóa | | | | | - [ ] | - [ ] | |
+| F02-C12 | **NET:** Server lỗi 500 → bấm Đăng nhập | Banner lỗi chung + không crash; lỗi được ghi nhận telemetry | - [ ] | - [ ] | | | - [ ] | - [ ] | |
+| F02-C13 | **SEC:** Thử đăng nhập cùng account từ 2 nơi khác nhau liên tục | Khóa giới hạn kích hoạt cho cả theo-user lẫn theo-IP | | | | - [ ] | - [ ] | - [ ] | |
+| F02-C14 | **SEC:** Mở console + network tab khi đăng nhập | Không thấy mật khẩu/token bị log ra console | | | | - [ ] | - [ ] | - [ ] | |
+| F02-C15 | **UI:** Bấm Enter ở ô mật khẩu; dùng Tab di chuyển; để lỗi hiện | Enter gửi form; thứ tự Tab hợp lý; lỗi hiện thì tiêu điểm (focus) nhảy về ô bị lỗi | | | - [ ] | | - [ ] | - [ ] | |
+
+## F03 · OAuth (Google + GitHub)
+
+**Trace:** FE `web-dashboard.md` §2.1–2.2.
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F03-C1 | **HP:** Bấm "Đăng nhập bằng Google" rồi "bằng GitHub" | Popup Google/GitHub mở; sau xác nhận → vào portal; lần đầu → account được tạo | - [ ] | | | | - [ ] | - [ ] | |
+| F03-C2 | **HP:** Trong popup, bấm từ chối/hủy | Thông báo trung tính; nút OAuth bật lại; không spinner kẹt | | | - [ ] | | - [ ] | - [ ] | |
+| F03-C3 | **HP:** Chặn popup trình duyệt → bấm OAuth | Thông báo hướng dẫn cho phép popup + link thử lại theo kiểu chuyển hướng cả trang | | | - [ ] | | - [ ] | - [ ] | |
+| F03-C4 | **ER:** Provider không trả về email | Thông báo hướng dẫn dùng email/mật khẩu; không kẹt vòng thử lại cùng identity | | | - [ ] | | - [ ] | - [ ] | |
+| F03-C5 | **ER:** OAuth chưa được cấu hình phía server | Thông báo "provider không khả dụng"; không crash | | - [ ] | | | - [ ] | - [ ] | |
+| F03-C6 | **ER:** Provider trả email chưa xác minh | Chuyển sang màn chờ xác minh email | | | - [ ] | | - [ ] | - [ ] | |
+| F03-C7 | **SEC:** OAuth bằng Google với email trùng account mật khẩu có sẵn | KHÔNG tự gộp 2 account — không đăng nhập được vào account cũ bằng Google | | | | - [ ] | - [ ] | - [ ] | |
+| F03-C8 | **SEC:** Làm giả callback OAuth (state sai) | Yêu cầu bị từ chối; không vào được portal | | | | - [ ] | - [ ] | - [ ] | |
+| F03-C9 | **BD:** Trong popup đăng nhập bằng account Google khác dự định | Hệ thống xử lý đúng theo identity thực tế trả về | | | | | - [ ] | - [ ] | |
+| F03-C10 | **BD:** OAuth 2 lần liên tiếp cùng account | Chỉ 1 account; không nhân đôi | | | | | - [ ] | - [ ] | |
+| F03-C11 | **NET:** Popup callback treo/quá lâu | Thông báo timeout; trạng thái reset; thử lại được | | | | | - [ ] | - [ ] | |
+| F03-C12 | **QA:** Chạy đủ HP + hủy + chặn popup trên CẢ Google và GitHub | Cả 2 provider hành xử nhất quán | | | | | - [ ] | - [ ] | |
+
+## F04 · Quên mật khẩu (`/forgot-password` → `/reset-password`)
+
+**Trace:** FE `web-dashboard.md` §2.3 · link reset hết hạn sau 30 phút, dùng 1 lần.
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F04-C1 | **HP:** Nhập email (tồn tại) → gửi; rồi nhập email KHÔNG tồn tại → gửi | Cả 2 hiện CÙNG thông báo trung tính "If an account exists…" — không phân biệt được | | | - [ ] | - [ ] | - [ ] | - [ ] | Anti-enumeration |
+| F04-C2 | **HP:** Bấm link mới trong email → đặt mật khẩu mới → thành công | Thông báo THÀNH CÔNG + ghi rõ "mọi thiết bị khác đã bị đăng xuất" → đưa về `/login` | | | - [ ] | - [ ] | - [ ] | - [ ] | |
+| F04-C3 | **ER:** Bấm link đã quá 30 phút | "Link expired or invalid" + link quay về `/forgot-password` — không bế tắc | | | - [ ] | | - [ ] | - [ ] | |
+| F04-C4 | **ER:** Bấm link đã dùng rồi | Cùng thông báo như hết hạn; dùng lại không được | | | | - [ ] | - [ ] | - [ ] | |
+| F04-C5 | **HP:** Kiểm link trong email mở ra | Link mở đúng trang `/reset-password` của portal | | - [ ] | | | - [ ] | - [ ] | |
+| F04-C6 | **BD:** Đặt mật khẩu mới TRÙNG mật khẩu cũ | ⚠︎ Cho phép hay chặn? — chốt chính sách | | | - [ ] | | - [ ] | | ⚠︎ cần owner chốt |
+| F04-C7 | **BD:** Reset mật khẩu khi đang đăng nhập ở thiết bị khác | Thiết bị khác bị đăng xuất ngay; thiết bị reset ⚠︎ giữ hay mất phiên — chốt | | | - [ ] | - [ ] | - [ ] | | ⚠︎ cần owner chốt |
+| F04-C8 | **BD:** Yêu cầu 2 link reset gần nhau → bấm link cũ rồi link mới | ⚠︎ Link sau thắng, link trước vô hiệu? — chốt + test | | | | - [ ] | - [ ] | | ⚠︎ cần owner chốt |
+| F04-C9 | **NET:** Gửi quên mật khẩu liên tục nhiều lần | Bị khóa tần suất gửi email; thông báo vẫn trung tính | | - [ ] | | - [ ] | - [ ] | - [ ] | |
+| F04-C10 | **SEC:** Nhìn địa chỉ link token trên trình duyệt khi mở | Token không bị gửi đi nơi khác; không lộ qua referrer | | | | - [ ] | - [ ] | - [ ] | |
+| F04-C11 | **QA:** User quên mật khẩu khi đang dùng extension | Reset trên portal → đăng nhập lại extension qua kết nối handoff | | | - [ ] | | - [ ] | - [ ] | |
+
+## F05 · Xác minh email (`/verify-email`)
+
+**Trace:** FE `web-dashboard.md` §2.4 · link xác minh hết hạn 24h, dùng 1 lần; gửi lại 3/giờ.
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F05-C1 | **HP:** Bấm link xác minh trong email (còn hạn) | Hiện "Verifying…" → "Success" → đưa về `/login` | | | - [ ] | | - [ ] | - [ ] | |
+| F05-C2 | **ER:** Bấm link quá 24h | Hiện nút "Resend verification" (3/giờ) + "Back to login" | | | - [ ] | | - [ ] | - [ ] | |
+| F05-C3 | **ER:** Bấm link đã dùng rồi | Thông báo như hết hạn; hướng dẫn mở link đầy đủ từ email gốc | | | | - [ ] | - [ ] | - [ ] | |
+| F05-C4 | **HP:** Đổi email trong account → xem màn "Check your inbox" | Màn chờ xác minh tái sử dụng được: hiện email mới + nút gửi lại kèm đếm ngược | | | - [ ] | | - [ ] | - [ ] | |
+| F05-C5 | **ER:** Bấm gửi lại liên tục quá 3 lần/giờ | Nút khóa kèm đếm ngược | | - [ ] | | | - [ ] | - [ ] | |
+| F05-C6 | **BD:** Account bị đình chỉ trước khi bấm link xác minh → bấm link | ⚠︎ Hành vi hiển thị? — chốt | | | - [ ] | | - [ ] | | ⚠︎ cần owner chốt |
+| F05-C7 | **BD:** Bấm link xác minh của account đã xóa | Thông báo trung tính; không tiết lộ chi tiết | | | | - [ ] | - [ ] | - [ ] | |
+| F05-C8 | **BD:** Mở cùng 1 link trên 2 tab cùng lúc | 1 tab Success, tab kia báo đã dùng — không treo | | | | | - [ ] | - [ ] | |
+| F05-C9 | **NET:** Server chậm/sập → bấm link | "Verifying…" có giới hạn chờ → thông báo timeout + thử lại; không spinner vô hạn | | | | | - [ ] | - [ ] | |
+| F05-C10 | **SEC:** Kiểm link email không chứa token dạng dễ lộ khi share/referrer | Token trong link không bị lộ qua referrer | | | | - [ ] | - [ ] | | |
+| F05-C11 | **QA:** Nhận email thật qua Resend trên Gmail + Outlook | Email đến được, link đúng định dạng, mở được, hiển thị đẹp trên cả 2 | | - [ ] | - [ ] | | - [ ] | - [ ] | |
+
+## F06 · Trang tạm biệt (`/goodbye`)
+
+**Trace:** FE `web-dashboard.md` §2.5 — hiện sau khi xóa tài khoản thành công.
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F06-C1 | **HP:** Xóa tài khoản thành công | Được đưa tới `/goodbye`: màn trung tính + lời nhắc đã tải dữ liệu dự phòng trước khi xóa | | | - [ ] | | - [ ] | - [ ] | |
+| F06-C2 | **HP:** Nhìn các liên kết trên trang | KHÔNG có link nào dẫn vào khu đã đăng nhập (phiên đã hết) | | | | - [ ] | - [ ] | - [ ] | |
+| F06-C3 | **BD:** Bấm Back/Forward từ `/goodbye` | Không quay vào được portal — phải đăng nhập lại | | | | - [ ] | - [ ] | - [ ] | |
+| F06-C4 | **BD:** Refresh `/goodbye` | Vẫn màn tạm biệt, không redirect lạ | | | | | - [ ] | - [ ] | |
+| F06-C5 | **SEC:** Đăng ký lại bằng email vừa xóa → đăng nhập → xem dashboard | Account mới sạch bóng — không còn dữ liệu cũ | | | | - [ ] | - [ ] | - [ ] | |
+
+## F07 · Kết nối token sang extension (`/connect-extension` + handoff)
+
+**Trace:** FE `web-dashboard.md` §2.6 (FE-37/FE-38) · `extension-surfaces.md` §5.
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F07-C1 | **HP:** Đăng nhập portal thành công khi extension đã cài | Extension tự nhận phiên (thấy trong popup extension đã đăng nhập) | - [ ] | | | - [ ] | - [ ] | - [ ] | |
+| F07-C2 | **HP:** Chưa cài extension → đăng nhập portal | Không có UI kết nối lỗi — extension được phát hiện có/không một cách êm | | | | | - [ ] | - [ ] | |
+| F07-C3 | **HP:** Fallback tab `/connect-extension#access=…` | Tab mở, tự xử lý rồi tự đóng | | | | - [ ] | - [ ] | - [ ] | |
+| F07-C4 | **HP:** Đọc phần chữ nhỏ disclaimer trong UI | Có ghi chú minh bạch: token đi qua trang portal (first-party); KHÔNG tự kết nối khi chỉ tải trang | | | | - [ ] | - [ ] | - [ ] | |
+| F07-C5 | **SEC:** Một trang web khác mở cùng lúc giả lập yêu cầu kết nối | Extension KHÔNG nhận kết nối từ origin lạ | | | | - [ ] | - [ ] | - [ ] | |
+| F07-C6 | **HP:** Đăng xuất web → nhìn extension (và ngược lại) | 2 bên độc lập — đăng xuất một bên không làm mất phiên bên kia | - [ ] | | - [ ] | | - [ ] | - [ ] | |
+| F07-C7 | **BD:** Extension vừa update → đăng nhập portal | Kết nối vẫn nhận được bình thường | | | | | - [ ] | - [ ] | |
+| F07-C8 | **BD:** Đăng nhập 2 lần liên tiếp (kết nối 2 lần) | Phiên mới thay phiên cũ — không nhân đôi, không lỗi | | | | - [ ] | - [ ] | - [ ] | |
+| F07-C9 | **BD:** Đăng nhập portal trên 2 tab cùng lúc | Chỉ 1 kết nối có hiệu lực — extension không nhận 2 yêu cầu xung đột | | | | | - [ ] | - [ ] | |
+| F07-C10 | **NET:** Service worker extension đang ngủ → đăng nhập portal | Kết nối vẫn "đánh thức" extension thành công | | | | | - [ ] | - [ ] | MV3 đặc thù |
+| F07-C11 | **SEC:** Nhìn URL tab fallback | Token trong URL fragment không bị gửi tới server; không log | | | | - [ ] | - [ ] | - [ ] | |
+| F07-C12 | **QA:** E2E: cài extension mới → đăng nhập portal → mở popup extension | Extension đã đăng nhập và hoạt động trong ~3 giây | | | | | - [ ] | - [ ] | |
+
+## F08 · Chống mở-redirect (chung các route public)
+
+**Trace:** FE `web-dashboard.md` §1 — mọi tham số `?redirect=` chỉ nhận route nội bộ.
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F08-C1 | **SEC:** Mở `/login?redirect=https://evil.com` → đăng nhập | Sau đăng nhập về route mặc định — KHÔNG sang trang ngoài | | | | - [ ] | - [ ] | - [ ] | |
+| F08-C2 | **HP:** Mở `/login?redirect=/dashboard` → đăng nhập | Đưa đúng tới `/dashboard` | | | | | - [ ] | - [ ] | |
+| F08-C3 | **SEC:** Thử các biến thể tricky: `//evil.com`, `%2F%2Fevil.com`, `javascript:alert(1)` | Tất cả bị chặn — không mở gì ngoài nội bộ | | | | - [ ] | - [ ] | - [ ] | |
+| F08-C4 | **SEC:** Can thiệp tham số redirect trong luồng OAuth | Không thể điều hướng ra ngoài qua OAuth | | | | - [ ] | - [ ] | - [ ] | |
+| F08-C5 | **QA:** Lặp C1–C3 trên cả 4 route nhận redirect: login, register, verify-email, reset-password | Hành xử nhất quán trên tất cả | | | | | - [ ] | - [ ] | |
+
+---
+
+## Tổng kết file
+
+- 8 chức năng · **89 case**.
+- Case cần owner chốt: F01-C8, F02-C9, F04-C6, F04-C7, F04-C8, F05-C6.
+- Điểm rủi ro validate cao nhất: F02 (5 trạng thái lỗi + khóa dồn cụm), F03 (OAuth), F07 (kết nối token), F08 (open-redirect).

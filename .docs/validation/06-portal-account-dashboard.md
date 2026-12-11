@@ -1,0 +1,218 @@
+# Validation Checklist — 06 · Web Portal — Tài khoản (`/account`) & Dashboard (`/dashboard`)
+
+> **Phạm vi:** `/account` (profile, đổi email, đổi mật khẩu, verified badge, xóa tài khoản) + `/dashboard` (metric cards, history, AI usage, insights, exports).
+>
+> **Cách test:** MỌI case đều chạy **trên giao diện FE** — người test mở trang `/account` hoặc `/dashboard`, thao tác trực tiếp lên form/nút/bảng/card và đối chiếu những gì **hiển thị**. Docs BE chỉ dùng làm căn cứ cho "Kỳ vọng" (màn hình phải hành xử thế nào), không test bằng cách gọi API hay inspect network.
+>
+> **Nguồn đối chiếu:**
+> - FE: `ReadHead-FE/.docs/ui/web-dashboard.md` §4.1 (`/account`), §4.2 (`/dashboard`), §6 (shared web states) — tên form, nút, thông báo, empty state
+> - BE: `ReadHead-BE/.docs/api/error-codes.md` — căn cứ nội dung thông báo lỗi (`INVALID_CREDENTIALS`, `EMAIL_ALREADY_EXISTS`, `NO_PASSWORD_SET`, `VERIFICATION_TOKEN_INVALID`, `429` rate limits)
+
+## Quy ước
+
+| Ký hiệu | Ý nghĩa |
+|---|---|
+| **Thao tác** | Bước người test thực hiện trên trang `/account` hoặc `/dashboard` (mở gì, điền gì, bấm gì, nhìn đâu) |
+| **Kỳ vọng** | Điều phải hiển thị / xảy ra trên màn hình sau thao tác |
+| `- [ ]` | Case này **phải** được vai trò đó validate; tick `[x]` khi PASS |
+| *(ô trống)* | Vai trò không áp dụng |
+| ⚠︎ | Spec im lặng — cần owner chốt trước khi validate |
+
+**Vai trò:** SA = Solution Architect · OPS = DevOps · BA = Business Analyst · SEC = Security · DEV = Developer · QA = QA/Tester.
+**Taxonomy:** HP (luồng chính) · BD (biên/giới hạn) · ER (tình huống lỗi) · NET (mất mạng/sự cố hạ tầng) · SYNC (nhiều máy/thiết bị) · UI (trình bày) · SEC (bảo mật) · QA (khả kiểm).
+
+---
+
+# A. `/account`
+
+## F01 · Profile
+
+**Trace:** FE `web-dashboard.md` §4.1 (Profile: `full_name` ≤150, avatar hiển thị response-only — KHÔNG form upload, badge verify).
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F01-C1 | **HP:** Ở thẻ Profile, sửa ô `full_name` thành tên mới (≤150 ký tự) → bấm lưu | Tên mới hiển thị NGAY trên trang `/account` sau khi lưu, không cần tải lại | | | - [ ] | | - [ ] | - [ ] | |
+| F01-C2 | **HP:** Nhìn kỹ khu Profile trên `/account` | Avatar hiển thị khi account có avatar; KHÔNG có form/khu upload avatar nào trên trang | - [ ] | | - [ ] | | - [ ] | - [ ] | BE không có API upload |
+| F01-C3 | **HP:** So badge cạnh email với trạng thái verify thực tế của account | Badge Verified/Unverified hiển thị đúng trạng thái | | | - [ ] | | - [ ] | - [ ] | |
+| F01-C4 | **BD:** Điền tên đúng 150 ký tự → lưu; rồi điền 151 ký tự → lưu | 150 ký tự lưu được; 151 ký tự bị chặn với thông báo lỗi rõ ràng, tên không đổi | | | | | - [ ] | - [ ] | |
+| F01-C5 | **BD:** Điền tên chứa emoji / chữ RTL / CJK → lưu | Lưu được và hiển thị đúng ký tự đặc biệt, hoặc bị chặn bằng thông báo lỗi rõ ràng — không vỡ ký tự, không lỗi mơ hồ | | | | | - [ ] | - [ ] | |
+| F01-C6 | **BD:** Xóa trắng ô tên (hoặc chỉ điền khoảng trắng) → bấm lưu | Bị chặn ngay trên form (client-side) với lỗi validation — dữ liệu không đổi | | | | | - [ ] | - [ ] | |
+| F01-C7 | **ER:** Chỉ sửa tên (không đụng field email) → lưu | Không bao giờ hiện thông báo kiểu "email đã tồn tại" khi chỉ đổi tên | | | | | - [ ] | - [ ] | |
+| F01-C8 | **SYNC:** Đổi tên trên máy A → mở `/account` trên máy B | Máy B hiển thị tên mới sau khi trang tải lại dữ liệu | - [ ] | | | | - [ ] | - [ ] | |
+| F01-C9 | **UI:** Đổi tên → mở trang Quản lý User phía admin (file 09) | Tên mới hiển thị cả ở danh sách user của admin | | | | | - [ ] | - [ ] | |
+| F01-C10 | **SEC:** Điền tên chứa payload `<script>…` → lưu → xem tên ở mọi nơi hiển thị + mở DevTools console | Tên render như text thuần, không có script nào chạy; console không có lỗi thực thi | | | | - [ ] | - [ ] | - [ ] | DevTools chỉ cho case SEC |
+
+## F02 · Đổi email
+
+**Trace:** FE `web-dashboard.md` §4.1 (form đổi email + verify-pending grace) · BE `PATCH /users/me` + `current_password` — USR-03 grace.
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F02-C1 | **HP:** Mở form đổi email → điền mật khẩu hiện tại + email mới → bấm lưu | Account về **unverified**; hiện vùng verify-pending với grace copy USR-03: *"We sent a verification link to {new_email}. Your current email keeps working until you verify the new one."* | | | - [ ] | | - [ ] | - [ ] | |
+| F02-C2 | **HP:** Sau khi đổi email, bấm link xác nhận trong email CŨ rồi bấm link trong email MỚI (test 2 link) | Link xác nhận **SAU CÙNG** bấm mới thắng; link bấm trước vô hiệu với thông báo link không còn hiệu lực | | | - [ ] | - [ ] | - [ ] | - [ ] | |
+| F02-C3 | **ER:** Điền SAI mật khẩu hiện tại → bấm lưu | Lỗi inline NGAY DƯỚI field mật khẩu hiện tại (thông báo sai thông tin đăng nhập — `INVALID_CREDENTIALS`); form giữ nguyên dữ liệu đã điền | | | | | - [ ] | - [ ] | |
+| F02-C4 | **ER:** Điền email mới đã thuộc account khác → bấm lưu | Lỗi inline NGAY DƯỚI field email (thông báo email đã được sử dụng — `EMAIL_ALREADY_EXISTS`) | | | | | - [ ] | - [ ] | |
+| F02-C5 | **HP:** Đăng nhập account OAuth (Google/GitHub) → mở form đổi email | Form KHÔNG yêu cầu mật khẩu hiện tại — bỏ qua bước này | | | - [ ] | | - [ ] | - [ ] | |
+| F02-C6 | **BD:** Điền email mới trùng đúng email hiện tại → bấm lưu | Bị chặn client-side, hoặc hiện thông báo email đã tồn tại — không cho lưu | | | | | - [ ] | - [ ] | |
+| F02-C7 | **BD:** Đổi sang email B (chưa verify) rồi đổi tiếp sang email C | Vùng verify-pending hiện email C; chỉ link xác nhận của email C có hiệu lực | | | | - [ ] | - [ ] | - [ ] | |
+| F02-C8 | **BD:** Bấm link xác nhận của email B (đã bị thay bằng email C) | Hiện thông báo rõ ràng rằng link xác nhận không còn hợp lệ (`VERIFICATION_TOKEN_INVALID`), kèm hướng dẫn bước tiếp | | | | | - [ ] | - [ ] | |
+| F02-C9 | **SYNC:** Đổi email trên máy A → sang máy B đang đăng nhập | Máy B KHÔNG bị đá khỏi phiên — session còn hiệu lực trong grace (USR-03) | - [ ] | | | - [ ] | - [ ] | - [ ] | |
+| F02-C10 | **SYNC:** Verify email mới xong → thử đăng nhập máy B bằng email cũ rồi bằng email mới | Đăng nhập bằng email cũ bị từ chối; chỉ email mới đăng nhập được | | | | - [ ] | - [ ] | - [ ] | |
+| F02-C11 | **SEC:** Điền email mới trùng account của người khác → đọc kỹ thông báo lỗi | Thông báo trung tính, KHÔNG tiết lộ thêm thông tin về account đó | | | | - [ ] | - [ ] | | ⚠︎ cần owner chốt copy cho field email change |
+| F02-C12 | **QA:** Journey đầy đủ: đổi email → nhận mail xác nhận → bấm link → đăng xuất → đăng nhập bằng email mới | Flow trơn tru: verify thành công, badge về Verified, đăng nhập bằng email mới OK, email cũ không dùng được nữa | | | | | - [ ] | - [ ] | |
+
+## F03 · Đổi mật khẩu
+
+**Trace:** FE `web-dashboard.md` §4.1 (confirm dialog current + new + confirm) · BE BE-29 — sai mật khẩu → thông báo đăng nhập sai; OAuth-only → thông báo chưa có mật khẩu; rule 8–72 byte.
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F03-C1 | **HP:** Mở confirm dialog đổi mật khẩu → điền current + new + confirm → xác nhận | Thành công → notice rõ ràng: **mọi thiết bị KHÁC bị đăng xuất, thiết bị hiện tại giữ phiên** | | | - [ ] | - [ ] | - [ ] | - [ ] | |
+| F03-C2 | **ER:** Điền sai mật khẩu hiện tại → lưu; rồi điền new password quá ngắn → lưu | Sai mật khẩu → lỗi inline dưới field (thông báo `INVALID_CREDENTIALS`); password quá ngắn → thông báo rule 8–72 byte hiển thị đúng | | | | | - [ ] | - [ ] | |
+| F03-C3 | **ER:** Mở form đổi mật khẩu bằng account OAuth-only | Form bị disable + hiện hướng dẫn dùng flow reset-link để đặt mật khẩu lần đầu | | | - [ ] | | - [ ] | - [ ] | |
+| F03-C4 | **BD:** Điền new password giống hệt current password → xác nhận | ⚠︎ Cho phép hay chặn? Hành vi phải được chốt — hiện trạng cần xác nhận | | | - [ ] | | - [ ] | | ⚠︎ cần owner chốt |
+| F03-C5 | **BD:** Điền confirm khác new password → bấm xác nhận | Bị chặn client-side ngay trên dialog với lỗi không khớp | | | | | - [ ] | - [ ] | |
+| F03-C6 | **SYNC:** Đổi mật khẩu xong → trên thiết bị khác thực hiện thao tác cần phiên | Thiết bị khác được đưa về màn đăng nhập với thông báo phiên đã hết hiệu lực (`REFRESH_TOKEN_REVOKED`) | | | | | - [ ] | - [ ] | |
+| F03-C7 | **SEC:** Đổi mật khẩu xong → dùng extension trên trang đọc | Extension session cũng hết hiệu lực → phải handoff/connect lại trước khi dùng tiếp | | | | - [ ] | - [ ] | - [ ] | |
+| F03-C8 | **QA:** Đổi mật khẩu 3 lần liên tiếp, sau mỗi lần kiểm thiết bị khác | Cả 3 lần thiết bị khác đều bị đăng xuất đúng; thiết bị hiện tại giữ phiên | | | | | - [ ] | - [ ] | |
+
+## F04 · Verified badge & Resend
+
+**Trace:** FE `web-dashboard.md` §4.1 (badge cạnh email + nút Resend inline 3/giờ, disable + countdown khi đạt giới hạn).
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F04-C1 | **HP:** Account unverified → bấm nút Resend inline 3 lần trong 1 giờ | 3 lần đầu gửi được (có xác nhận đã gửi); nút vẫn dùng được sau mỗi lần | | - [ ] | - [ ] | | - [ ] | - [ ] | |
+| F04-C2 | **BD:** Bấm Resend lần thứ 4 trong cùng giờ | Nút bị disable kèm đếm ngược (countdown) hiển thị số phút còn lại — thông báo đạt giới hạn 3 lần/giờ | | | | | - [ ] | - [ ] | |
+| F04-C3 | **BD:** Verify email ở tab khác → quay lại tab `/account` đang mở | ⚠︎ Badge có tự cập nhật thành Verified khi quay lại tab không (refetch khi focus)? Spec im lặng — chốt + test | | | | | - [ ] | - [ ] | ⚠︎ cần owner chốt |
+
+## F05 · Xóa tài khoản
+
+**Trace:** FE `web-dashboard.md` §4.1 (confirm dialog destructive + backup disclosure) · BE `DELETE /users/me` — password BẮT BUỘC với password account, bỏ qua OAuth-only.
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F05-C1 | **HP:** Bấm "Delete My Account" trên `/account` | Confirm dialog destructive hiện kèm backup disclosure đúng copy: *"Deleted data may persist in encrypted backups for a limited retention period."* | | | - [ ] | | - [ ] | - [ ] | |
+| F05-C2 | **HP:** So 2 loại account mở cùng dialog xóa: password account vs OAuth-only | Password account: dialog bắt buộc điền mật khẩu; OAuth-only: không có field mật khẩu (bỏ qua) | | | - [ ] | - [ ] | - [ ] | - [ ] | |
+| F05-C3 | **ER:** Điền SAI mật khẩu trong dialog xóa → xác nhận | Lỗi inline dưới field mật khẩu (thông báo `INVALID_CREDENTIALS`); dialog/form giữ nguyên | | | | | - [ ] | - [ ] | |
+| F05-C4 | **HP:** Điền đúng mật khẩu → xác nhận xóa | Được đưa về trang `/goodbye`; dữ liệu local purge sạch; phiên extension + mọi thiết bị khác hết hiệu lực | - [ ] | | | - [ ] | - [ ] | - [ ] | |
+| F05-C5 | **BA:** Đọc kỹ scope message trong dialog xóa tài khoản, so với dialog xóa lịch sử ở Privacy Center | 2 dialog nêu rõ 2 scope khác nhau: xóa account = toàn bộ tài khoản; xóa history chỉ dữ liệu đọc | | | - [ ] | | | | |
+| F05-C6 | **BD:** Đang có stream AI chạy → thực hiện xóa tài khoản | Stream chết ngay; conversation đã lưu mất theo account — không treo, không lỗi lạ | | | | | - [ ] | - [ ] | |
+| F05-C7 | **BD:** Đăng nhập bằng account admin → tự xóa tài khoản của chính mình | ⚠︎ Cho phép hay chặn? (admin không tự ban mình — file 09 — nhưng tự xóa account thì sao) — chốt + test | | | - [ ] | | - [ ] | | ⚠︎ cần owner chốt |
+| F05-C8 | **SEC:** Sau khi xóa → trên thiết bị khác còn lưu phiên cũ → thao tác bất kỳ + mở DevTools console | Bị đưa về login / nhận thông báo phiên không hợp lệ trung tính; không crash; console không lộ thông tin nhạy cảm | | | | - [ ] | - [ ] | - [ ] | DevTools chỉ cho case SEC |
+| F05-C9 | **QA:** Xóa account → đăng ký lại bằng đúng email đó → vào `/dashboard` | Dashboard trống như account mới (zero-state) — dữ liệu cũ không còn sót | | | | | - [ ] | - [ ] | - [ ] | Kiểm dashboard rỗng |
+
+---
+
+# B. `/dashboard`
+
+## F06 · Thẻ số liệu (metric cards)
+
+**Trace:** FE `web-dashboard.md` §4.2 — 4 card cùng MỘT nguồn dữ liệu stats, không derive từ paginated lists.
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F06-C1 | **HP:** Mở `/dashboard`, nhìn cả 4 card | "Bài/tuần" (`articles_count`), "Tổng thời gian đọc" (format "4h 32m"), "Top domains" (top 5 + share bars), "Recent documents" — cả 4 có số liệu hợp lệ | - [ ] | | - [ ] | | - [ ] | - [ ] | |
+| F06-C2 | **SA:** Đọc thêm vài bài rồi so số trên card với danh sách History cùng kỳ (đếm tay) | Số trên card khớp dữ liệu thực tế của kỳ — không phải số derive sai từ danh sách phân trang | - [ ] | | | | - [ ] | | |
+| F06-C3 | **BD:** Dùng account mới 0 dữ liệu → mở `/dashboard` | 4 card ở zero-state gọn gàng — không hiện "NaN", không số rác | | | - [ ] | | - [ ] | - [ ] | |
+| F06-C4 | **BD:** Tạo dữ liệu thời gian đọc ở các mốc: 0s, 59s, đúng 3600s, trên 86400s → nhìn card thời gian đọc | Format đúng mọi mốc biên, trong đó 3600s hiển thị "1h 0m"; mốc lớn hơn 1 ngày hiển thị hợp lý | | | | | - [ ] | - [ ] | |
+| F06-C5 | **BD:** Account có ít hơn 5 domains; và 2 domains bằng điểm nhau → nhìn card Top domains | Hiển thị ít dòng hơn (không padding dòng rác); thứ tự 2 domain bằng điểm ổn định giữa các lần load | | | | | - [ ] | - [ ] | |
+| F06-C6 | **NET:** Ngắt mạng (hoặc BE lỗi) khi metric cards đang tải | Card lỗi hiển thị skeleton/error RIÊNG; các card khác vẫn bình thường — không trắng cả vùng | | | | | - [ ] | - [ ] | |
+| F06-C7 | **SYNC:** Đọc 1 bài trên extension máy A → mở `/dashboard` máy B | Sau khi trang tải lại dữ liệu, các card cập nhật số mới | - [ ] | | | | - [ ] | - [ ] | |
+| F06-C8 | **UI:** Bật filter từ/to trên dashboard → nhìn cả 4 card | ⚠︎ Cards có cập nhật theo range filter không? Spec im lặng — chốt + test | | | - [ ] | | - [ ] | | ⚠︎ cần owner chốt |
+
+## F07 · Lịch sử duyệt web
+
+**Trace:** FE `web-dashboard.md` §4.2 (bảng HistoryItem, filter ngày UTC → render local, domain + search).
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F07-C1 | **HP:** Mở bảng History → chuyển vài trang | Bảng có cột `visited_at`, thời gian đọc (`reading_time_seconds`), `cached_summary`; phân trang chuẩn | | | - [ ] | | - [ ] | - [ ] | |
+| F07-C2 | **HP:** Đặt filter ngày from/to → nhìn giờ hiển thị trong row | Filter theo UTC nhưng giờ render theo giờ local user (vd `16:30Z` → 23:30 GMT+7 hôm sau) | | | | | - [ ] | - [ ] | |
+| F07-C3 | **HP:** Chọn đồng thời filter domain + gõ vào ô search | Kết quả thỏa CẢ 2 điều kiện (compose AND) | | | | | - [ ] | - [ ] | |
+| F07-C4 | **ER:** Chọn from > to trong filter ngày | Bị chặn client-side — hiện lỗi/hint trên form filter, danh sách không đổi | | | | | - [ ] | - [ ] | |
+| F07-C5 | **ER:** Nhảy tới trang số vượt quá tổng số trang | Empty state *"Nothing here yet"* + nút **Clear filters** xuất hiện khi filter đang bật | | | | | - [ ] | - [ ] | |
+| F07-C6 | **BD:** Gõ chuỗi SQL-like (`%' OR 1=1--`) vào ô search | Không crash — chỉ trả kết quả rỗng/không khớp như một chuỗi tìm kiếm bình thường | | | | - [ ] | - [ ] | - [ ] | |
+| F07-C7 | **BD:** Mở danh sách có URL rất dài / chứa unicode | URL hiển thị ellipsis + tooltip đầy đủ khi hover — không vỡ layout | | | | | - [ ] | - [ ] | |
+| F07-C8 | **BD:** Đổi múi giờ máy sang GMT+14 / vùng DST chuyển ngày → xem history | Không mất row, không duplicate row — số row đúng với dữ liệu | | | | | - [ ] | - [ ] | QA chọn múi giờ lạ |
+| F07-C9 | **BD:** Account có 1000+ rows → lướt qua các trang | Phân trang mượt — trang không đơ, không render hết DOM | | | | | - [ ] | - [ ] | |
+| F07-C10 | **SYNC:** Đọc vài bài trên extension máy A → mở History trên dashboard máy B | Record mới hiển thị đủ (trừ record mid-POST mất đã chấp nhận — file 10) | - [ ] | | - [ ] | | - [ ] | - [ ] | |
+| F07-C11 | **UI:** Tìm row có `cached_summary` rất dài → nhìn bảng | ⚠︎ Summary có được truncate + expand không? Spec im lặng — chốt + test | | | - [ ] | | - [ ] | | ⚠︎ cần owner chốt |
+| F07-C12 | **SEC:** Click vào row history và click vào domain trong row | Click row và click link hành xử tách bạch — không bị điều hướng đến trang ngoài ý muốn | | | | | - [ ] | - [ ] | |
+
+## F08 · Biểu đồ AI Usage
+
+**Trace:** FE `web-dashboard.md` §4.2 (group ngày × provider, stacked Gemini/OpenAI/Claude, toggle day/month).
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F08-C1 | **HP:** Dùng AI vài lần ở nhiều provider → mở biểu đồ AI Usage, bấm toggle day/month | Chart group theo ngày × provider, stacked Gemini/OpenAI/Claude, cột = tổng `input_tokens + output_tokens`; toggle day↔month đổi dữ liệu đúng | - [ ] | | - [ ] | | - [ ] | - [ ] | |
+| F08-C2 | **HP:** Account chưa dùng AI → mở biểu đồ | Hiển thị empty state "No usage data" | | | - [ ] | | - [ ] | - [ ] | |
+| F08-C3 | **HP:** Dùng provider không trả usage metadata → nhìn chart | Giá trị null hiển thị đúng (trống/không có cột) — KHÔNG hiện số ước tính bịa | | | | | - [ ] | - [ ] | |
+| F08-C4 | **HP:** Bật Privacy Mode → dùng AI → mở chart | Usage tổng hợp vẫn ghi nhận (không gắn nội dung) — chart có data mới | | | - [ ] | - [ ] | - [ ] | - [ ] | |
+| F08-C5 | **BD:** Dùng nhiều model cùng provider trong 1 ngày → nhìn cột ngày đó | Stack đúng theo provider, không nhân đôi cột | | | | | - [ ] | - [ ] | |
+| F08-C6 | **BD:** Dùng tới tổng 10M+ tokens → nhìn label/legend | Số format đọc được (K/M) | | | | | - [ ] | - [ ] | |
+| F08-C7 | **BD:** Xem chart tháng 31 ngày; tháng có ngày thiếu data | Chart xử lý gap mượt — không lỗi render, không bịa ngày ảo | | | | | - [ ] | - [ ] | |
+| F08-C8 | **BD:** Bấm toggle day→month→day liên tục thật nhanh | Không flicker lỗi — dữ liệu luôn đúng theo tab đang chọn | | | | | - [ ] | - [ ] | |
+| F08-C9 | **SEC:** Đăng nhập 2 account khác nhau → so biểu đồ usage của mỗi account | Mỗi account chỉ thấy usage của chính mình | | | | - [ ] | - [ ] | - [ ] | |
+| F08-C10 | **QA:** Dùng đúng N lần AI với lượng tokens biết trước → so tổng trên chart | Tổng chart khớp 1:1 tổng thực tế đã dùng — không lệch do derive sai | | | | | - [ ] | - [ ] | |
+
+## F09 · Domain Insights card
+
+**Trace:** FE `web-dashboard.md` §4.2 (difficulty label, disclaimer bắt buộc, note Privacy Mode, dismiss 24h).
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F09-C1 | **HP:** Mở Domain Insights card sau khi đọc nhiều domain | Chỉ hiện domain có `difficulty_signal != "none"`; mỗi dòng: difficulty label, `avg_quiz_score` + `quiz_trend`, `assist_request_rate` | | | - [ ] | | - [ ] | - [ ] | |
+| F09-C2 | **HP:** Nhìn đáy card | Disclaimer bắt buộc hiển thị: *"Suggestions are based on reading behavior and may be inaccurate"* | | | - [ ] | | - [ ] | - [ ] | |
+| F09-C3 | **HP:** Dùng account/tình huống thiếu dữ liệu → mở card | Domain `has_sufficient_data: false` bị loại; khi hết domain hợp lệ → *"Not enough data yet"* | | | | | - [ ] | - [ ] | |
+| F09-C4 | **HP:** Tắt consent cá nhân hóa → mở card | Card **VẪN render** (xem insight không cần consent) + note link sang Privacy Center | | | | | - [ ] | - [ ] | |
+| F09-C5 | **HP:** Bật Privacy Mode → mở card | Card render + note *"New data is not being recorded while Privacy Mode is on"* | | | | | - [ ] | - [ ] | |
+| F09-C6 | **HP:** Bấm Dismiss trên card → quay lại trang sau | Card biến mất 24h (suppress local) | | | | | - [ ] | - [ ] | |
+| F09-C7 | **BD:** Có domain với `quiz_trend` up/down/flat và domain trend null → nhìn các dòng | Icon/màu đúng theo trend; trend null → không hiện icon | | | | | - [ ] | - [ ] | |
+| F09-C8 | **BD:** Domain có `avg_quiz_score` lẻ (vd 3.6667) → nhìn dòng đó | Score format hợp lý (1 chữ số thập phân) | | | | | - [ ] | - [ ] | |
+| F09-C9 | **BD:** Đọc kỹ copy các dòng insight | Copy mang tính gợi ý heuristic — KHÔNG nói chắc kiểu "you understood X%" (FR-PRV-06 semantics) | | | - [ ] | | - [ ] | | |
+| F09-C10 | **SYNC:** Xóa reading data của user (Privacy Center) → mở lại insights | Tín hiệu khó (pair user×domain) reset — insights quay về trạng thái chưa đủ data | - [ ] | | - [ ] | | - [ ] | | |
+| F09-C11 | **QA:** Đọc nhiều bài cùng 1 domain + làm quiz điểm thấp → mở card | Domain đó xuất hiện với difficulty label đúng logic BE | | | | | - [ ] | - [ ] | |
+
+## F10 · Export notes (MD/PDF/JSON)
+
+**Trace:** FE `web-dashboard.md` §4.2 — assemble client-side từ highlights + conversations + history; web worker + Blob URL; partial-failure bắt buộc.
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F10-C1 | **HP:** Bấm Export notes lần lượt 3 định dạng MD/PDF/JSON → mở từng file | 3 file đúng nội dung từ đúng nguồn: highlights + conversations + history (đối chiếu dữ liệu đang có trên portal) | - [ ] | | - [ ] | | - [ ] | - [ ] | |
+| F10-C2 | **HP:** Export bộ dữ liệu lớn → trong lúc chờ, thao tác tiếp trên trang | UI không block — trang vẫn mượt (chạy web worker + Blob URL) | - [ ] | | | | - [ ] | - [ ] | |
+| F10-C3 | **HP:** Khi một nguồn dữ liệu fail giữa chừng → bấm Export → nhìn màn hình | Xuất hiện notice nêu rõ NGUỒN nào fail + nút Retry; KHÔNG có file thiếu dữ liệu nào được lưu im lặng | | | | | - [ ] | - [ ] | Bắt buộc |
+| F10-C4 | **BD:** Export khi account 0 highlights / 0 conversations | File hợp lệ với section rỗng — không crash, không file rác lỗi | | | | | - [ ] | - [ ] | |
+| F10-C5 | **BD:** Export với 200 highlights × 50 conversations | Export hoàn tất trong thời gian chấp nhận — trang không treo, memory không nổ (worker) | | | | | - [ ] | - [ ] | |
+| F10-C6 | **BD:** Mở file PDF vừa export có nội dung tiếng Việt/emoji | Font render đúng dấu tiếng Việt và emoji — không vỡ ký tự | | | | | - [ ] | - [ ] | |
+| F10-C7 | **BD:** Bấm Cancel giữa chừng một export lớn | Worker dừng — không có file rác nào rơi vào Downloads | | | | | - [ ] | - [ ] | |
+| F10-C8 | **NET:** Export khi một nguồn bị giới hạn tần suất (429) | Partial-failure path đúng như C3: notice nguồn fail + Retry, không file thiếu | | | | | - [ ] | - [ ] | |
+| F10-C9 | **SEC:** Mở file export (text/JSON) → tìm token/cookie | File CHỈ chứa data user — không có token, cookie hay thông tin xác thực nào | | | | - [ ] | - [ ] | - [ ] | |
+| F10-C10 | **SEC:** Account có domain chứa ký tự lạ trong tên → export → nhìn tên file | Filename sạch — không inject path/ký tự lạ từ domain | | | | - [ ] | - [ ] | - [ ] | |
+| F10-C11 | **QA:** Export 3 lần liên tiếp cùng một bộ dữ liệu → so 3 file | 3 file nội dung nhất quán (idempotent) | | | | | - [ ] | - [ ] | |
+
+## F11 · Export GDPR bundle
+
+**Trace:** FE `web-dashboard.md` §4.2 (download JSON attachment, tên file đặt phía client, rate limit 5/phút, notice Privacy Mode).
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F11-C1 | **HP:** Bấm Export GDPR bundle → nhận file | File JSON tải về trực tiếp; tên file đặt phía client, đọc được và đúng dạng | | | | | - [ ] | - [ ] | |
+| F11-C2 | **ER:** Bấm export 5 lần trong 1 phút → bấm lần 6 | Nút bị disable + countdown; thông báo đạt giới hạn 5 lần/phút | | - [ ] | | | - [ ] | - [ ] | |
+| F11-C3 | **HP:** Bật Privacy Mode → bấm export | Hiện notice *"Your export contains little or no data…"* | | | | | - [ ] | - [ ] | |
+| F11-C4 | **SEC:** Đăng nhập 2 account khác nhau → export bundle ở mỗi account → mở file | Bundle chỉ chứa dữ liệu của account đang đăng nhập | | | | - [ ] | - [ ] | - [ ] | |
+| F11-C5 | **BD:** Mở file bundle → kiểm tra cấu trúc JSON parse được, đếm sections | JSON parse lại được, đủ sections (profile, settings, conversations, history, highlights, quiz) | | | - [ ] | | - [ ] | | ⚠︎ cần owner chốt danh sách section |
+| F11-C6 | **BD:** Tạo dữ liệu lớn (nhiều MB) → bấm export | Download hoàn tất — không timeout giữa chừng | | | | | - [ ] | - [ ] | |
+| F11-C7 | **BA:** Đọc copy xung quanh nút GDPR export, so với scope message ở Privacy Center | User hiểu đây là TOÀN BỘ dữ liệu của họ — scope message khớp giữa 2 nơi | | | - [ ] | | | | |
+| F11-C8 | **QA:** Export lúc giây 0 rồi bấm liên tục quanh mốc 5 lần/phút | Rate limit đếm đúng: lần thứ 6 trong phạm vi 1 phút bị chặn, mở lại đúng hạn | | - [ ] | | | - [ ] | - [ ] | |
+
+---
+
+## Tổng kết file
+
+- 11 chức năng · **102 case**.
+- Case cần owner chốt: F02-C11, F03-C4, F04-C3, F05-C7, F06-C8, F07-C11, F11-C5.
+- Điểm rủi ro validate cao nhất: F02 (email grace 2-link), F07 (timezone), F10 (partial-failure), F05 (destructive flow).
+- Mọi case đều thực hiện được bằng thao tác trên trang `/account` / `/dashboard`; không case nào yêu cầu gọi API trực tiếp hay inspect network.
