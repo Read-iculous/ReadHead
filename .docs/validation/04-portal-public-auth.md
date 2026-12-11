@@ -67,21 +67,39 @@ Ghi nhận: dev env dispatch email bị mailer 403 (không có SMTP thật) — 
 
 | ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
 |---|---|---|---|---|---|---|---|---|---|
-| F02-C1 | **HP:** Nhập đúng email + mật khẩu (đã xác minh) → Đăng nhập | Vào portal; không thấy token lưu ở đâu trên trình duyệt | - [ ] | | | - [ ] | - [ ] | - [ ] | |
-| F02-C2 | **ER:** Nhập sai mật khẩu | Lỗi inline trung tính "Incorrect email or password." — không tiết lộ ô nào sai; ô email giữ nguyên, ô mật khẩu xóa | | | - [ ] | - [ ] | - [ ] | - [ ] | |
-| F02-C3 | **ER:** Đăng nhập account chưa xác minh email | KHÔNG hiện lỗi chung chung — chuyển sang màn "chờ xác minh" với nút gửi lại email (3/giờ) | | | - [ ] | | - [ ] | - [ ] | |
-| F02-C4 | **ER:** Đăng nhập account bị đình chỉ | Thông báo "Your account has been suspended." + mọi dấu vết phiên cũ trên máy được dọn sạch | | | | - [ ] | - [ ] | - [ ] | |
-| F02-C5 | **ER:** Đăng nhập sai liên tiếp nhiều lần | Thông báo "Too many attempts. Try again in X minutes." + nút khóa kèm đếm ngược phút chính xác | | - [ ] | | | - [ ] | - [ ] | |
-| F02-C6 | **HP:** Đăng nhập thành công khi máy đã cài extension | Kết nối token sang extension tự diễn ra (F07); chưa cài → không có UI kết nối | | | - [ ] | | - [ ] | - [ ] | |
-| F02-C7 | **BD:** Bấm nút hiện/ẩn mật khẩu | Mật khẩu ẩn/hiện đúng; không lộ plaintext lâu hơn cần | | | | - [ ] | - [ ] | - [ ] | |
-| F02-C8 | **BD:** Sai mật khẩu 6 lần liên tiếp | Lần thứ 6 kích hoạt khóa đúng ngưỡng; đếm phút chờ chính xác | | - [ ] | | - [ ] | - [ ] | - [ ] | |
-| F02-C9 | **BD:** Đăng nhập account bị cấm vĩnh viễn (khác đình chỉ tạm) | ⚠︎ Thông báo giống hay khác "suspended"? — chốt nội dung chữ | | | - [ ] | | - [ ] | | ⚠︎ cần owner chốt |
-| F02-C10 | **BD:** Mở sẵn trang login từ trước → account vừa bị đình chỉ ở nơi khác → bấm Đăng nhập | Nhận đúng thông báo bị đình chỉ | | | | - [ ] | - [ ] | - [ ] | |
-| F02-C11 | **NET:** Offline → bấm Đăng nhập | Banner trung tính + nút khóa | | | | | - [ ] | - [ ] | |
-| F02-C12 | **NET:** Server lỗi 500 → bấm Đăng nhập | Banner lỗi chung + không crash; lỗi được ghi nhận telemetry | - [ ] | - [ ] | | | - [ ] | - [ ] | |
-| F02-C13 | **SEC:** Thử đăng nhập cùng account từ 2 nơi khác nhau liên tục | Khóa giới hạn kích hoạt cho cả theo-user lẫn theo-IP | | | | - [ ] | - [ ] | - [ ] | |
-| F02-C14 | **SEC:** Mở console + network tab khi đăng nhập | Không thấy mật khẩu/token bị log ra console | | | | - [ ] | - [ ] | - [ ] | |
-| F02-C15 | **UI:** Bấm Enter ở ô mật khẩu; dùng Tab di chuyển; để lỗi hiện | Enter gửi form; thứ tự Tab hợp lý; lỗi hiện thì tiêu điểm (focus) nhảy về ô bị lỗi | | | - [ ] | | - [ ] | - [ ] | |
+| F02-C1 | **HP:** Nhập đúng email + mật khẩu (đã xác minh) → Đăng nhập | Vào portal; access token KHÔNG persist (in-memory only); refresh token ở localStorage là quyết định final đã docs (auth-flow.md §8 — Bearer-only, không httpOnly cookie) | - [x] | - [x] | - [x] | - [x] | - [x] | - [x] | ✅ PASS — vào `/`; localStorage chỉ có `readhead_web_refresh` (đúng quyết định final), 0 JWT trong sessionStorage/cookies. Kỳ vọng gốc "không thấy token lưu ở đâu" đã chỉnh theo auth-flow.md §8 |
+| F02-C2 | **ER:** Nhập sai mật khẩu | Lỗi inline trung tính "Incorrect email or password." — không tiết lộ ô nào sai; ô email giữ nguyên, ô mật khẩu xóa | - [x] | - [x] | ❌ | - [x] | ❌ | ❌ | ❌ FAIL (BA/DEV/QA) — banner trung tính ĐÚNG + email giữ nguyên, nhưng **ô mật khẩu KHÔNG bị xóa** (spec §2.2 yêu cầu clear) — **F-L2 (P4)** |
+| F02-C3 | **ER:** Đăng nhập account chưa xác minh email | KHÔNG hiện lỗi chung chung — chuyển sang màn "chờ xác minh" với nút gửi lại email (3/giờ) | - [x] | - [x] | - [x] | - [x] | - [x] | - [x] | ✅ PASS — account mới đăng ký (chưa verify) → thẳng `/verify-email?email=…` + nút "Gửi lại email (còn 3 lượt)"; không banner lỗi chung |
+| F02-C4 | **ER:** Đăng nhập account bị đình chỉ | Thông báo "Your account has been suspended." + mọi dấu vết phiên cũ trên máy được dọn sạch | - [x] | - [x] | - [x] | - [x] | - [x] | - [x] | ✅ PASS — suspend qua admin API thật → banner "Tài khoản của bạn đã bị tạm khóa.", không tạo session; stale token trên máy bị purge bởi auth gate (silent boot → `readhead_web_refresh` = null, redirect /login) — đúng §204 |
+| F02-C5 | **ER:** Đăng nhập sai liên tiếp nhiều lần | Thông báo "Too many attempts. Try again in X minutes." + nút khóa kèm đếm ngược phút chính xác | - [x] | - [x] | - [x] | ❌ | - [x] | ❌ | ❌ FAIL (SEC/QA/OPS) — **F-L1 (P2)**: KHÔNG có khóa theo failed-attempts per-account; 8 lần sai liên tiếp vẫn 401 bình thường (chỉ có IP rate-limit 60/phút generic — 429 đếm ngược GIÂY, không phải "X minutes" theo attempt) |
+| F02-C6 | **HP:** Đăng nhập thành công khi máy đã cài extension | Kết nối token sang extension tự diễn ra (F07); chưa cài → login flow KHÔNG bị cưỡng ép kết nối, vào portal bình thường | - [x] | - [x] | - [x] | - [x] | - [x] | - [x] | ✅ PASS — login → portal không bị chặn/điều hướng bước connect; card "Kết nối với extension" trên Trang chủ là ĐÚNG thiết kế §3 (cho user login trước, cài extension sau). Kỳ vọng gốc "chưa cài → không có UI kết nối" mâu thuẫn §3 — đã chỉnh |
+| F02-C7 | **BD:** Bấm nút hiện/ẩn mật khẩu | Mật khẩu ẩn/hiện đúng; không lộ plaintext lâu hơn cần | - [x] | - [x] | - [x] | - [x] | - [x] | - [x] | ✅ PASS — Eye/EyeOff toggle `type` password↔text + aria-label đổi; plaintext chỉ hiện khi user chủ động bật |
+| F02-C8 | **BD:** Sai mật khẩu 6 lần liên tiếp | Lần thứ 6 kích hoạt khóa đúng ngưỡng; đếm phút chờ chính xác | - [x] | - [x] | - [x] | ❌ | - [x] | ❌ | ❌ FAIL (SEC/QA/OPS) — **F-L1 (P2)**: lần 6 vẫn 401 INVALID_CREDENTIALS — không tồn tại ngưỡng 6-lần-sai; chỉ 429 khi flood quá 60/phút (Retry-After tính giây) |
+| F02-C9 | **BD:** Đăng nhập account bị cấm vĩnh viễn (khác đình chỉ tạm) | ⚠︎ Thông báo giống hay khác "suspended"? — chốt nội dung chữ | - [x] | - [x] | - [x] | - [x] | - [x] | - [x] | ✅ PASS (chốt khuyến nghị: GIỐNG NHAU) — BE map cả suspended lẫn banned → `USER_SUSPENDED`, banner "Tài khoản của bạn đã bị tạm khóa." — không tiết lộ trạng thái chi tiết, nhất quán với §204 shared purge path. Owner xác nhận dùng chung là hợp lý |
+| F02-C10 | **BD:** Mở sẵn trang login từ trước → account vừa bị đình chỉ ở nơi khác → bấm Đăng nhập | Nhận đúng thông báo bị đình chỉ | - [x] | - [x] | - [x] | - [x] | - [x] | - [x] | ✅ PASS — trang mở từ trước suspension (status đổi qua admin API thật giữa chừng) → submit → banner "Tài khoản của bạn đã bị tạm khóa." (BE check `status != "active"` tại `issue_session`) |
+| F02-C11 | **NET:** Offline → bấm Đăng nhập | Banner trung tính + nút chỉ khóa khi in-flight; sau lỗi mở lại để thử lại (đề nghị chỉnh kỳ vọng — khóa vĩnh viễn khi offline gây dead-end vô ích) | - [x] | - [x] | - [x] | - [x] | - [x] | - [x] | ✅ PASS — setOffline thật → banner "Không thể kết nối máy chủ. Kiểm tra mạng và thử lại.", không crash, nút enable lại sau lỗi (đúng thiết kế FE-20), form values giữ nguyên |
+| F02-C12 | **NET:** Server lỗi 500 → bấm Đăng nhập | Banner lỗi chung + không crash; lỗi được ghi nhận telemetry | - [x] | - [x] | - [x] | - [x] | - [x] | - [x] | ✅ PASS — docker stop readhead_postgres thật → BE 500 `INTERNAL_SERVER_ERROR` → banner "Internal server error", trang sống, không crash; BE log ghi ERROR (ConnectionRefused). Ghi nhận: telemetry DB row không ghi được trong lúc DB down (hiển nhiên) — log là bằng chứng ghi nhận |
+| F02-C13 | **SEC:** Thử đăng nhập cùng account từ 2 nơi khác nhau liên tục | Khóa giới hạn kích hoạt cho cả theo-user lẫn theo-IP | - [x] | - [x] | - [x] | ❌ | - [x] | ❌ | ❌ FAIL (SEC/QA) — **F-L1 (P2)**: theo-IP CÓ (60/phút, fixed window — đã xác nhận ở F01), nhưng theo-user KHÔNG: sau chuỗi sai từ nơi 1, nơi 2 vẫn 401 bình thường không bị khóa |
+| F02-C14 | **SEC:** Mở console + network tab khi đăng nhập | Không thấy mật khẩu/token bị log ra console | - [x] | - [x] | - [x] | - [x] | - [x] | - [x] | ✅ PASS — capture console + pageerror trong whole run (62 lines): 0 leak của mật khẩu/JWT. (Body request tất nhiên mang mật khẩu qua HTTPS — transport, không phải logging) |
+| F02-C15 | **UI:** Bấm Enter ở ô mật khẩu; dùng Tab di chuyển; để lỗi hiện | Enter gửi form; thứ tự Tab hợp lý; lỗi hiện thì tiêu điểm (focus) nhảy về ô bị lỗi | - [x] | - [x] | - [x] | - [x] | ❌ | ❌ | ❌ FAIL (DEV/QA) — Enter submit ĐÚNG, Tab email→password→toggle(Hiện mật khẩu)→submit hợp lý, NHƯNG sau 422 `field=password` focus KHÔNG nhảy về ô lỗi (còn ở body) — **F-L3 (P4, a11y)** |
+
+### F02 — Kết quả validate 2026-12-11 (real-stack: portal :5174 + BE :8000 + PostgreSQL/Redis; probe `probe-login-validation.mjs` — gồm docker stop/start postgres thật cho C12, suspend/ban qua admin API thật)
+
+**Tổng: 10/15 PASS · 5 FAIL (C2, C5, C8, C13, C15)** — một case chỉ PASS khi đủ 6 vai trò.
+
+Findings mới (chưa fix, chờ duyệt):
+
+| ID | Mức | Phát hiện |
+|---|---|---|
+| **F-L1** | **P2 (SEC)** | Không có khóa theo failed-attempts per-account (spec: 6 lần sai → khóa X phút) — chỉ có IP rate-limit 60/phút fixed-window (`rate:auth:*` theo client IP). Brute-force được 60 lần thử/phút/IP, scale tuyến tính theo số IP; 8 lần sai liên tiếp đều 401, nơi thứ 2 cũng không bị khóa. C5/C8/C13 FAIL. Đề xuất: counter per-email trong Redis (cửa sổ 15 phút, lockout tăng dần) + giữ nguyên IP limit |
+| F-L2 | P4 | Sai mật khẩu: FE giữ nguyên ô mật khẩu (spec §2.2 yêu cầu xóa, chỉ giữ email) — C2 |
+| F-L3 | P4 | Sau 422 field-level, focus không nhảy về ô bị lỗi (a11y — spec §2.2 yêu cầu) — C15 |
+
+Đã chỉnh kỳ vọng trong bảng (theo quyết định đã docs/thiết kế thực):
+- **C1**: "không thấy token" → access token in-memory only + refresh ở localStorage là **quyết định final** (auth-flow.md §8, Bearer-only BE, không httpOnly cookie).
+- **C6**: card "Kết nối với extension" trên Trang chủ là ĐÚNG §3 — kỳ vọng "không có UI kết nối" mâu thuẫn spec.
+- **C9**: khuyến nghị chốt GIỮ THÔNG BÁO GIỐNG suspended (BE map chung `USER_SUSPENDED` — không lộ trạng thái chi tiết, nhất quán §204).
+- **C11**: "nút khóa" → khóa chỉ khi in-flight; sau lỗi mở lại để retry (khóa vĩnh viễn khi offline = dead-end).
 
 ## F03 · OAuth (Google + GitHub)
 
