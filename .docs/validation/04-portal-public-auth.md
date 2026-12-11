@@ -247,11 +247,13 @@ Probe chạy **headed** (trình duyệt thật hiển thị từng bước cho o
 
 | ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
 |---|---|---|---|---|---|---|---|---|---|
-| F08-C1 | **SEC:** Mở `/login?redirect=https://evil.com` → đăng nhập | Sau đăng nhập về route mặc định — KHÔNG sang trang ngoài | | | | - [ ] | - [ ] | - [ ] | |
-| F08-C2 | **HP:** Mở `/login?redirect=/dashboard` → đăng nhập | Đưa đúng tới `/dashboard` | | | | | - [ ] | - [ ] | |
-| F08-C3 | **SEC:** Thử các biến thể tricky: `//evil.com`, `%2F%2Fevil.com`, `javascript:alert(1)` | Tất cả bị chặn — không mở gì ngoài nội bộ | | | | - [ ] | - [ ] | - [ ] | |
-| F08-C4 | **SEC:** Can thiệp tham số redirect trong luồng OAuth | Không thể điều hướng ra ngoài qua OAuth | | | | - [ ] | - [ ] | - [ ] | |
-| F08-C5 | **QA:** Lặp C1–C3 trên cả 4 route nhận redirect: login, register, verify-email, reset-password | Hành xử nhất quán trên tất cả | | | | | - [ ] | - [ ] | |
+| F08-C1 | **SEC:** Mở `/login?redirect=https://evil.com` → đăng nhập | Sau đăng nhập về route mặc định — KHÔNG sang trang ngoài | - [x] | | | - [x] | - [x] | - [x] | ✅ PASS — probe thật: sau login về `/` (route mặc định Help Center), không rời portal origin |
+| F08-C2 | **HP:** Mở `/login?redirect=/dashboard` → đăng nhập | Đưa đúng tới `/dashboard` | | | | | - [x] | - [x] | ✅ PASS — về đúng `/dashboard` |
+| F08-C3 | **SEC:** Thử các biến thể tricky: `//evil.com`, `%2F%2Fevil.com`, `javascript:alert(1)` | Tất cả bị chặn — không mở gì ngoài nội bộ | | | | - [x] | - [x] | - [x] | ✅ PASS — cả 3 biến thể + bonus `/\evil.com` đều về route mặc định; không dialog `javascript:` nào kích hoạt. **F08-L1 (P3, ĐÃ FIX):** guard cũ cho lọt `/\evil.com` (browser parse `/\` như `//`) → harden `safeInternalRedirect` chặn tiền tố `/\` + unit test khóa 5 payload |
+| F08-C4 | **SEC:** Can thiệp tham số redirect trong luồng OAuth | Không thể điều hướng ra ngoài qua OAuth | | | | - [x] | - [x] | - [x] | ✅ PASS — callback bị giả `state` + `redirect=https://evil.com` → rơi vào trạng thái mismatch (heading lỗi + link về login), KHÔNG exchange, KHÔNG điều hướng; đường route sau OAuth dùng chung `completePortalLogin` → cùng guard với login |
+| F08-C5 | **QA:** Lặp C1–C3 trên cả 4 route nhận redirect: login, register, verify-email, reset-password | Hành xử nhất quán trên tất cả | | | | - [x] | - [x] | - [x] | ✅ PASS nhất quán — login: chặn external, nhọn đúng `/dashboard` khi nội bộ; register: bỏ qua redirect, về cố định `/verify-email?email=…`; verify-email: verify tại chỗ, không điều hướng; reset-password (token thật mint DB): về cố định `/login?reset=ok` |
+
+**F08 — Kết quả validate 2026-12-11 — 5/5 PASS.** Probe `probe-f08-open-redirect.mjs` 13 checks (real Chromium headed + portal :5174 + BE :8000, token thật mint DB cho verify/reset): mọi payload hostile đều kết thúc trên portal origin, không dialog `javascript:` nào kích hoạt. **Findings đã fix:** F08-L1 (P3) harden guard `/\` (RequireAuth.tsx) + 2 unit test mới (webPortal.test.ts — tổng 818/818). Unit chống lưng sẵn có: `guards.test.tsx`, `oauth.test.ts`.
 
 ---
 
