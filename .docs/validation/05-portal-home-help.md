@@ -1,0 +1,91 @@
+# Validation Checklist — 05 · Web Portal — Trang chủ (= Help Center, `/`)
+
+> **Phạm vi:** Trang chủ sau đăng nhập cho user thường (admin được đưa tới trang Admin): hướng dẫn tính năng, hướng dẫn cấu hình, tìm kiếm tài liệu, bản hướng dẫn offline, banner lệch phiên bản, nút kết nối extension.
+>
+> **Cách test:** MỌI case chạy **trên giao diện FE** — thao tác trực tiếp trên trang `/` và đối chiếu những gì hiển thị.
+>
+> **Nguồn đối chiếu:**
+> - FE: `web-dashboard.md` §3 (FE-38) · FE-22 (docs bundle) · `technical/i18n.md`
+> - BE: không có endpoint riêng — nội dung hướng dẫn đóng gói theo bản build (xem offline cũng được, không tải từ CDN)
+
+## Quy ước
+
+**Thao tác** = bước người test thực hiện trên giao diện · **Kỳ vọng** = điều phải hiển thị trên màn hình.
+Ô `- [ ]` = phải validate; trống = N/A; ⚠︎ = cần chốt.
+**Taxonomy:** HP · BD · ER · NET · SYNC · UI · SEC · QA.
+
+---
+
+## F01 · Điều hướng theo vai trò
+
+**Trace:** FE `web-dashboard.md` §3, §5.
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F01-C1 | **HP:** Đăng nhập bằng account thường | Vào thẳng Trang chủ `/` | | | - [ ] | | - [ ] | - [ ] | |
+| F01-C2 | **HP:** Đăng nhập bằng account admin | Được đưa tới trang Admin thay vì Trang chủ | | | - [ ] | | - [ ] | - [ ] | |
+| F01-C3 | **SEC:** Chưa đăng nhập, gõ tay địa chỉ `/` | Bị đưa về trang đăng nhập; không lộ nội dung nào của trang chủ | | | | - [ ] | - [ ] | - [ ] | |
+| F01-C4 | **BD:** Admin bị thu hồi quyền giữa phiên khi đang mở trang chủ | Trang chủ vẫn dùng được bình thường; thao tác admin kế tiếp báo không đủ quyền | | | | - [ ] | - [ ] | - [ ] | |
+| F01-C5 | **BD:** Refresh trang chủ | Trạng thái giữ nguyên — không văng về login, không lặp redirect | | | | | - [ ] | - [ ] | |
+| F01-C6 | **BD:** Mở trực tiếp link một bài hướng dẫn | Mở đúng bài đó; link chia sẻ dùng được ⚠︎ chốt format URL share | | | - [ ] | | - [ ] | | ⚠︎ cần owner chốt |
+
+## F02 · Nội dung hướng dẫn tính năng & cấu hình
+
+**Trace:** FE `web-dashboard.md` §3.
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F02-C1 | **HP:** Lăn qua toàn trang, đối chiếu danh sách tính năng spec | Mỗi tính năng (bubble 5 nút, highlight, hint chips, chat 2 chế độ, quiz, gaze, dwell) có mục hướng dẫn riêng — không thiếu mục nào | | | - [ ] | | - [ ] | - [ ] | |
+| F02-C2 | **HP:** Đọc các mục cấu hình: cài extension, thiết lập API key (BYOK), kết nối extension ↔ portal, privacy/blacklist | Có đủ các mục, viết theo bước | | | - [ ] | | - [ ] | - [ ] | |
+| F02-C3 | **HP:** Nhìn ảnh chụp trong từng mục hướng dẫn | Ảnh hiện đủ, không ảnh vỡ, không quá nặng làm chậm trang | | | - [ ] | | - [ ] | - [ ] | |
+| F02-C4 | **QA:** Làm theo từng bước hướng dẫn BYOK trên sản phẩm thật | Mỗi bước khớp màn hình thật — không có bước dẫn tới chỗ không tồn tại | | | - [ ] | | - [ ] | - [ ] | Audit doc-drift bằng đi lại |
+| F02-C5 | **UI:** Đổi ngôn ngữ vi/en, đọc phần hướng dẫn | ⚠︎ Hướng dẫn có bản dịch không hay chỉ tiếng Anh? — chốt | | | - [ ] | | - [ ] | | ⚠︎ cần owner chốt |
+
+## F03 · Tìm kiếm tài liệu
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F03-C1 | **HP:** Gõ từ khóa vào ô tìm kiếm | Kết quả đúng chủ đề; từ khóa được tô sáng trong kết quả | | | - [ ] | | - [ ] | - [ ] | |
+| F03-C2 | **BD:** Gõ không dấu / sai chính tả | ⚠︎ Có tìm được (fuzzy) hay chỉ khớp chính xác? — chốt | | | - [ ] | | - [ ] | | ⚠︎ cần owner chốt |
+| F03-C3 | **BD:** Gõ ký tự lạ `<script>`, `%`, `*` | Không crash, không vỡ layout, không thực thi gì | | | | - [ ] | - [ ] | - [ ] | |
+| F03-C4 | **UI:** Gõ từ khóa không có kết quả | Hiện "No articles match your search. Try different keywords, or browse the full list." — không bao giờ trống trơn | | | - [ ] | | - [ ] | - [ ] | |
+| F03-C5 | **QA:** Search khi đang xem bản hướng dẫn offline (cache) | Vẫn tìm được — chỉ mục tìm kiếm có sẵn theo build | | - [ ] | | | - [ ] | - [ ] | |
+
+## F04 · Bản hướng dẫn offline & banner lệch phiên bản
+
+**Trace:** FE `web-dashboard.md` §3 — docs bundle theo build (FE-22).
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F04-C1 | **NET:** Ngắt mạng → refresh trang chủ | Hướng dẫn vẫn xem được từ bản lưu sẵn — không có link chết | | - [ ] | - [ ] | | - [ ] | - [ ] | |
+| F04-C2 | **SEC:** Nhìn nguồn tài nguyên trang hướng dẫn tải | Không tải script/nội dung từ CDN ngoài — không vi phạm CSP | | | | - [ ] | - [ ] | - [ ] | |
+| F04-C3 | **HP:** Dùng extension phiên bản mới hơn bản hướng dẫn | Banner "You are viewing documentation for a previous version." hiện và dismiss được (chỉ khi lệch bản LỚN) | | - [ ] | - [ ] | | - [ ] | - [ ] | |
+| F04-C4 | **BD:** Chênh lệch phiên bản nhỏ (minor/patch) | KHÔNG hiện banner | | | - [ ] | | - [ ] | - [ ] | |
+| F04-C5 | **BD:** Dismiss banner → reload trang | Không hiện lại trong phiên; sau reload ⚠︎ có hiện lại không — chốt persist | | | | | - [ ] | - [ ] | ⚠︎ cần owner chốt |
+| F04-C6 | **QA:** Giả lập chênh phiên bản (đổi manifest version) | Banner xuất hiện đúng theo logic trên/khoảng cách phiên bản | | - [ ] | | | - [ ] | - [ ] | |
+
+## F05 · Nút "Kết nối với extension"
+
+**Trace:** FE `web-dashboard.md` §2.6, §3 (FE-38) — kết nối chỉ phát khi bấm nút.
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F05-C1 | **HP:** Đã cài extension → bấm nút | Extension nhận kết nối (kiểm trong wizard/trạng thái extension thấy đã đăng nhập) | | | - [ ] | | - [ ] | - [ ] | |
+| F05-C2 | **SEC:** Mở lại trang chủ và để yên KHÔNG bấm nút | KHÔNG có gì tự phát sinh kết nối — chỉ bấm nút mới kết nối | | | | - [ ] | - [ ] | - [ ] | |
+| F05-C3 | **HP:** Chưa cài extension → bấm nút | Hiện hướng dẫn cài đặt thay vì kết nối | | | - [ ] | | - [ ] | - [ ] | |
+| F05-C4 | **BD:** Extension đã có phiên → kết nối lại | Phiên mới thay phiên cũ, không xung đột, không lỗi | | | | - [ ] | - [ ] | - [ ] | |
+| F05-C5 | **BD:** Offline → bấm nút | Thông báo không kết nối được; không kẹt spinner | | | | | - [ ] | - [ ] | |
+
+## F06 · Privacy FAQ
+
+| ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|
+| F06-C1 | **HP:** Đọc FAQ privacy | Có câu nói rõ: nội dung user tự copy ra ngoài extension nằm ngoài tầm bảo vệ của ReadHead | | | - [ ] | - [ ] | | | |
+| F06-C2 | **BA:** Đối chiếu FAQ với câu hỏi thực tế của user | Phủ đủ: BYOK là gì, key được lưu thế nào, camera gaze có upload không, Privacy Mode làm gì | | | - [ ] | | | | |
+
+---
+
+## Tổng kết file
+
+- 6 chức năng · **29 case**.
+- Case cần owner chốt: F01-C6, F02-C5, F03-C2, F04-C5.
