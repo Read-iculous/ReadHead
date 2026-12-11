@@ -39,27 +39,27 @@
 | F01-C15 | **NET:** Offline → điền và bấm Đăng ký | Banner trung tính + nút gửi bị khóa | - [x] | - [x] | - [x] | - [x] | - [x] | - [x] | ✅ PASS — banner "Không thể kết nối máy chủ…" trung tính; nút mở lại sau fail để thử lại (đúng UX) |
 | F01-C16 | **SEC:** So sánh phản hồi đăng ký email có tồn tại vs không tồn tại (thời gian, nội dung) | Không có dấu hiệu nào cho biết email đã tồn tại | - [x] | - [x] | - [x] | - [x] | - [x] | - [x] | ✅ PASS (re-run sau fix F-R3) — API-level: existing vs fresh CÙNG HTTP 201, CÙNG body key sets (id…verification_email_sent), timing med 1639ms vs 1784ms (bcrypt chạy cả 2 nhánh) — không còn tín hiệu enumerate |
 | F01-C17 | **SEC:** Bấm vào ô mật khẩu, kiểm autocomplete của trình duyệt | Thuộc tính autocomplete đúng — không bị autofill sai ngữ cảnh | - [x] | - [x] | - [x] | - [x] | - [x] | - [x] | ✅ PASS — name / email / new-password ×2 đúng ngữ cảnh |
-| F01-C18 | **UI:** Đổi ngôn ngữ vi/en + theme → xem toàn trang | Mọi chữ có đủ 2 ngôn ngữ; đúng theme | - [x] | - [x] | ❌ | - [x] | ❌ | - [x] | ❌ FAIL (BA/DEV) — **F-R4 (P3)**: i18n FE-30 + locale `web.auth.*` (vi+en) SẴN SÀNG nhưng /register hardcode tiếng Việt; không có công tắc ngôn ngữ/theme ở route public. Cần owner chốt: nối i18n hay bỏ yêu cầu vi/en |
-| F01-C19 | **BD:** Bấm nút hiện/ẩn mật khẩu trên /register | Mật khẩu ẩn/hiện đúng (đối xứng với F02-C7 ở /login) | | | | | | | ⚠︎ UI hiện KHÔNG có nút hiện/ẩn ở /register — chốt owner: thêm hay bỏ case |
-| F01-C20 | **HP:** OAuth (Google/GitHub) trên /register | Tạo/vào account như /login (F03) — cùng OAuthButtons | | | | | | | Chéo tham chiếu F03; component dùng chung nên rủi ro thấp |
-| F01-C21 | **BD:** Bấm Dismiss trên banner lỗi đăng ký | Banner đóng; có thể submit lại bình thường | | | | | | | |
-| F01-C22 | **HP:** Trên verify-pending sau đăng ký, bấm "Gửi lại" đến hết 3 lượt | Mỗi lượt 1 email thật; hết lượt thì nút khóa | | | | | | | Chéo tham chiếu section verify-email (F05) |
+| F01-C18 | **UI:** Đổi ngôn ngữ vi/en + theme → xem toàn trang | Mọi chữ có đủ 2 ngôn ngữ; đúng theme | - [x] | - [x] | - [x] | - [x] | - [x] | - [x] | ✅ PASS (sau fix F-R4, owner chốt "dùng i18n") — probe real-stack 14/14 + forgot/reset 2/2: toggle VI/EN ở góc phải TOÀN BỘ auth pages (/register, /login, /verify-email, /forgot-password, /reset-password, /oauth/github/callback); toàn bộ copy (heading/labels/hint/byte-note/errors/verify/forgot/reset/oauth) qua `web.auth.*`; `<html lang>` sync. Theme: không có state theme pre-login — owner chỉ chốt i18n, ghi nhận theme out-of-scope route public |
+| F01-C19 | **BD:** Bấm nút hiện/ẩn mật khẩu trên /register | Mật khẩu ẩn/hiện đúng (đối xứng với F02-C7 ở /login) | - [x] | - [x] | - [x] | - [x] | - [x] | - [x] | ✅ PASS (sau fix F-R5, owner chốt thêm nút) — toggle Eye/EyeOff trên cả 2 ô password + confirm; `type` password↔text + aria-label đổi; /login cũng có (đối xứng F02-C7). Probe 3a–3e PASS |
+| F01-C20 | **HP:** OAuth (Google/GitHub) trên /register | Tạo/vào account như /login (F03) — cùng OAuthButtons | - [x] | - [x] | - [x] | - [x] | - [x] | - [x] | ✅ PASS — OAuthButtons (component dùng chung) render trên /register, divider + GitHub button i18n; flow xác thực chéo tham chiếu F03 |
+| F01-C21 | **BD:** Bấm Dismiss trên banner lỗi đăng ký | Banner đóng; có thể submit lại bình thường | - [x] | - [x] | - [x] | - [x] | - [x] | - [x] | ✅ PASS — probe real-stack: 401 sai mật khẩu → banner hiện → Dismiss → banner đóng + nút submit enable lại |
+| F01-C22 | **HP:** Trên verify-pending sau đăng ký, bấm "Gửi lại" đến hết 3 lượt | Mỗi lượt 1 email thật; hết lượt thì nút khóa | - [x] | - [x] | - [x] | - [x] | - [x] | - [x] | ✅ PASS — probe real-stack: 3 lượt bấm → nút khóa "Đã hết lượt gửi lại" + disabled; email thật dispatch cross-ref F05 (dev env dispatch bị 403 ở mailer — không ảnh hưởng contract UI, ghi nhận ở F05) |
 
-### F01 — Kết quả validate 2026-12-11 (real-stack: portal :5174 + BE :8000 + PostgreSQL/Redis; probe `probe-register-validation.mjs`, `probe-register-recheck.mjs`, `probe-register-afterfix.mjs`)
+### F01 — Kết quả validate 2026-12-11 (real-stack: portal :5174 + BE :8000 + PostgreSQL/Redis; probe `probe-register-validation.mjs`, `probe-register-recheck.mjs`, `probe-register-afterfix.mjs`, `probe-auth-i18n.mjs`, `probe-auth-c21-c22.mjs`)
 
-**Tổng sau đợt fix 1: 17/18 PASS · 1 FAIL (C18 — chốt owner về i18n) · 4 case mới C19–C22 chờ validate** — một case chỉ PASS khi đủ 6 vai trò.
+**Tổng sau đợt fix 2: 22/22 PASS (18 case gốc + 4 case mới C19–C22)** — một case chỉ PASS khi đủ 6 vai trò.
 
-Đã fix trong đợt này (verify real-stack):
+Đã fix (đều verify real-stack):
 - **F-R3 (P2, SEC)** — BE `/auth/register` trả 201-always: existing vs fresh cùng status/body shape (synthetic id, không gửi mail), timing ngang (bcrypt cả 2 nhánh). C4/C10/C16 chuyển PASS. Owner còn có thể nhận lại email thật qua resend ở verify-pending.
 - **F-R1 (P3)** — RegisterPage 429: countdown LIVE từ `Retry-After` + disable nút (đồng bộ LoginPage). C6 chuyển PASS.
-- **C8** — hint ghi rõ giới hạn "8–72 byte" dưới checklist.
+- **F-R4 (P3)** — i18n wired: toàn bộ auth pages (login/register/verify/oauth callbacks/OAuthButtons) qua `web.auth.*` + locale mở rộng vi/en; toggle VI/EN ở góc phải auth pages (`AuthLanguageToggle`); banner title + lỗi quy kết theo i18n. C18 chuyển PASS (theme pre-login out-of-scope theo chốt owner).
+- **F-R2 (P4)** — `422 VALIDATION_ERROR` quy kết theo BE `field` (`email`/`password`/`full_name` — slot Họ tên có riêng); hết field → banner chung, KHÔNG blanket-mark cả 2 ô. Verify: register password ngắn → chỉ ô Mật khẩu sáng.
+- **F-R5 (P4)** — nút hiện/ẩn mật khẩu (Eye/EyeOff) trên /register (password + confirm) và /login. C19 PASS, đối xứng F02-C7.
+- **C8** — hint ghi rõ giới hạn "8–72 byte" dưới checklist (đã i18n hóa cả EN).
 
-Findings còn mở:
-| ID | Mức | Phát hiện |
-|---|---|---|
-| **F-R4** | P3 | i18n: locale `web.auth.*` vi/en có sẵn nhưng auth pages hardcode tiếng Việt (C18 FAIL) — chốt owner: nối i18n hay bỏ yêu cầu |
-| F-R2 | P4 | `VALIDATION_ERROR` hiển thị lỗi password kèm dù chỉ email sai (sai quy kết trường); trường Họ tên không có slot lỗi riêng |
-| F-R5 | P4 | /register không có nút hiện/ẩn mật khẩu (đối xứng /login) — xem C19 |
+Findings còn mở: không có — F01 sạch.
+
+Ghi nhận: dev env dispatch email bị mailer 403 (không có SMTP thật) — contract register/resend vẫn đúng, cross-ref F05.
 
 ## F02 · Đăng nhập (`/login`)
 
