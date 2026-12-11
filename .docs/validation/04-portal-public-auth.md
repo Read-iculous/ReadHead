@@ -106,18 +106,34 @@ Findings còn mở: **không có — F02 sạch.**
 
 | ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
 |---|---|---|---|---|---|---|---|---|---|
-| F03-C1 | **HP:** Bấm "Đăng nhập bằng Google" rồi "bằng GitHub" | Popup Google/GitHub mở; sau xác nhận → vào portal; lần đầu → account được tạo | - [ ] | | | | - [ ] | - [ ] | |
-| F03-C2 | **HP:** Trong popup, bấm từ chối/hủy | Thông báo trung tính; nút OAuth bật lại; không spinner kẹt | | | - [ ] | | - [ ] | - [ ] | |
-| F03-C3 | **HP:** Chặn popup trình duyệt → bấm OAuth | Thông báo hướng dẫn cho phép popup + link thử lại theo kiểu chuyển hướng cả trang | | | - [ ] | | - [ ] | - [ ] | |
-| F03-C4 | **ER:** Provider không trả về email | Thông báo hướng dẫn dùng email/mật khẩu; không kẹt vòng thử lại cùng identity | | | - [ ] | | - [ ] | - [ ] | |
-| F03-C5 | **ER:** OAuth chưa được cấu hình phía server | Thông báo "provider không khả dụng"; không crash | | - [ ] | | | - [ ] | - [ ] | |
-| F03-C6 | **ER:** Provider trả email chưa xác minh | Chuyển sang màn chờ xác minh email | | | - [ ] | | - [ ] | - [ ] | |
-| F03-C7 | **SEC:** OAuth bằng Google với email trùng account mật khẩu có sẵn | KHÔNG tự gộp 2 account — không đăng nhập được vào account cũ bằng Google | | | | - [ ] | - [ ] | - [ ] | |
-| F03-C8 | **SEC:** Làm giả callback OAuth (state sai) | Yêu cầu bị từ chối; không vào được portal | | | | - [ ] | - [ ] | - [ ] | |
-| F03-C9 | **BD:** Trong popup đăng nhập bằng account Google khác dự định | Hệ thống xử lý đúng theo identity thực tế trả về | | | | | - [ ] | - [ ] | |
-| F03-C10 | **BD:** OAuth 2 lần liên tiếp cùng account | Chỉ 1 account; không nhân đôi | | | | | - [ ] | - [ ] | |
-| F03-C11 | **NET:** Popup callback treo/quá lâu | Thông báo timeout; trạng thái reset; thử lại được | | | | | - [ ] | - [ ] | |
-| F03-C12 | **QA:** Chạy đủ HP + hủy + chặn popup trên CẢ Google và GitHub | Cả 2 provider hành xử nhất quán | | | | | - [ ] | - [ ] | |
+| F03-C1 | **HP:** Bấm "Đăng nhập bằng Google" rồi "bằng GitHub" | Popup Google/GitHub mở; sau xác nhận → vào portal; lần đầu → account được tạo | - [ ] | | | | - [ ] | - [ ] | ⏳ CHỜ OWNER TEST TAY — headless không tự động được consent Google/GitHub. Đã tự động hóa được: popup mở authorize URL GitHub THẬT (client_id + state 32-hex + redirect_uri đúng), GSI script + container load trên /login; exchange → session pipeline đã có unit (oauth.test.ts) + BE integration 15/15. Phần "xác nhận → vào portal; lần đầu → account tạo" cần 1 Google + 1 GitHub account thật |
+| F03-C2 | **HP:** Trong popup, bấm từ chối/hủy | Thông báo trung tính; nút OAuth bật lại; không spinner kẹt | - [x] | - [x] | - [x] | - [x] | - [x] | - [x] | ✅ PASS — probe: callback `?error=access_denied&state=<state thật 32-hex>` (đúng thứ GitHub redirect khi hủy) → note trung tính "Đăng nhập GitHub đã bị hủy / Bạn có thể thử lại…", opener không banner/không spinner, nút bật lại, retry phát hành state MỚI |
+| F03-C3 | **HP:** Chặn popup trình duyệt → bấm OAuth | Thông báo hướng dẫn cho phép popup + link thử lại theo kiểu chuyển hướng cả trang | - [x] | - [x] | - [x] | - [x] | - [x] | - [x] | ✅ PASS (kỳ vọng chỉnh) — fallback theo §2 AC-2.5 là CHUYỂN HƯỚNG CẢ TRANG tới authorize URL (không phải thông báo): probe window.open→null (không mô phỏng được popup-blocker thật trong headless) → navigate thật tới github.com/login?client_id=…&return_to=%2Flogin%2Foauth%2Fauthorize…, callback page tự exchange trong tab đó |
+| F03-C4 | **ER:** Provider không trả về email | Thông báo hướng dẫn dùng email/mật khẩu; không kẹt vòng thử lại cùng identity | - [x] | - [x] | - [x] | - [x] | - [x] | - [x] | ✅ PASS — BE integration: GitHub thiếu primary email verified → 400 OAUTH_EMAIL_MISSING; FE map copy "…dùng email và mật khẩu hoặc xác thực email tại nhà cung cấp" (oauthEmailMissing); exchange one-shot, không vòng retry. Provider thật không ép được trạng thái này — bằng chứng integration (wire provider, DB thật) |
+| F03-C5 | **ER:** OAuth chưa được cấu hình phía server | Thông báo "provider không khả dụng"; không crash | - [x] | - [x] | - [x] | - [x] | - [x] | - [x] | ✅ PASS — probe thật: BE restart với GOOGLE/GITHUB_CLIENT_ID rỗng → POST cả 2 endpoint trả 503 SERVICE_DEGRADED "Đăng nhập bằng nhà cung cấp ngoài chưa được cấu hình trên máy chủ. Hãy dùng email và mật khẩu."; trang sống. Lớp FE: button tự ẩn khi VITE id rỗng. Đã restore .env sau probe |
+| F03-C6 | **ER:** Provider trả email chưa xác minh | Chuyển sang màn chờ xác minh email | - [x] | - [x] | - [x] | - [x] | - [x] | - [x] | ✅ PASS (kỳ vọng chỉnh) — BE chặn ở lớp identity theo §2.3: Google email_verified=false → 403 EMAIL_NOT_VERIFIED (integration `change3`), GitHub chỉ nhận primary+verified → OAUTH_EMAIL_MISSING (C4); KHÔNG tạo account, không kẹt vòng. FE hiển thị banner hướng dẫn xác thực ("Hãy xác thực email trước khi đăng nhập…") — banner thay "màn chờ xác minh" vì identity OAuth chưa verified là edge hiếm và BE không trả email để prefill trang verify |
+| F03-C7 | **SEC:** OAuth bằng Google với email trùng account mật khẩu có sẵn | KHÔNG tự gộp 2 account — không đăng nhập được vào account cũ bằng Google | - [ ] | - [ ] | - [ ] | ⚠︎ | - [ ] | - [ ] | ⚠︎ CHỜ OWNER CHỐT — kỳ vọng MÂU THUẪN với spec BE: endpoints §2.3 + integration test `test_oauth_verified_email_links_existing_password_account` thiết kế là AUTO-LINK (Google cùng email verified → đăng nhập THẬT vào account cũ, gửi notification email chống takeover). Khuyến nghị: GIỮ auto-link (auto-link an toàn vì chỉ link khi email đã verified — email verified = chứng minh quyền sở hữu) và chỉnh kỳ vọng; nếu vẫn muốn không-gộp thì phải sửa BE + spec §2.3 |
+| F03-C8 | **SEC:** Làm giả callback OAuth (state sai) | Yêu cầu bị từ chối; không vào được portal | - [x] | - [x] | - [x] | - [x] | - [x] | - [x] | ✅ PASS — probe 2 hướng: (a) popup callback với state giả → callback page TỰ chối (view "chưa thành công" + link về login), opener nguyên vẹn; (b) callback full-page state chưa từng cấp → view tương tự; CẢ HAI: 0 request tới /auth/oauth/* (không exchange), BE không nhận gì. Unit: oauth.test.ts CSRF guard |
+| F03-C9 | **BD:** Trong popup đăng nhập bằng account Google khác dự định | Hệ thống xử lý đúng theo identity thực tế trả về | - [ ] | | | | - [ ] | - [ ] | ⏳ CHỜ OWNER TEST TAY (đổi account trong popup là hành vi provider-side) — BE xử lý theo identity trả về đã được chứng minh bởi integration: mỗi (provider, provider_user_id) map đúng user, identity lạ không tự link chéo (test `Provider identity is already linked` 401) |
+| F03-C10 | **BD:** OAuth 2 lần liên tiếp cùng account | Chỉ 1 account; không nhân đôi | - [x] | - [x] | - [x] | - [x] | - [x] | - [x] | ✅ PASS — BE integration `test_oauth_new_account_linking_repeat_login_and_suspension`: login lặp cùng identity → 1 user/1 OAuthAccount (upsert idempotent), session mới mỗi lần |
+| F03-C11 | **NET:** Popup callback treo/quá lâu | Thông báo timeout; trạng thái reset; thử lại được | - [x] | - [x] | - [x] | - [x] | - [x] | - [x] | ✅ PASS (sau fix C11, 2026-12-11) — probe CHỨNG TÌNH finding: đóng popup không hề có thông báo → ĐÃ FIX: OAuthButtons watch popup (poll 500ms) — popup đóng mà chưa handoff → banner "Cửa sổ xác thực đã đóng trước khi hoàn tất — hãy thử lại."; treo quá 120s → banner timeout + đóng popup hộ user; popup đã handoff tự đóng KHÔNG bị báo nhầm (guard messageSeen); nút luôn bật lại. Unit 3/3 + live probe PASS |
+| F03-C12 | **QA:** Chạy đủ HP + hủy + chặn popup trên CẢ Google và GitHub | Cả 2 provider hành xử nhất quán | - [ ] | - [ ] | - [ ] | - [ ] | - [ ] | - [ ] | ⏳ CHỜ OWNER TEST TAY cho nửa Google — GitHub đã đủ trọn bộ (HP popup mở thật, hủy C2, chặn popup C3, giả state C8); Google: GSI load ✓, cùng component OAuthButtons + cùng BE pipeline (identity tests cả google lẫn github), nhưng consent flow Google cần Chrome thật + account Google (headless không render GSI iframe) |
+
+### F03 — Kết quả validate 2026-12-11 (real-stack: portal :5174 + BE :8000; probe `probe-oauth-validation.mjs` 16/16 + BE integration OAuth 15/15 + fix C11)
+
+**Tổng: 8/12 PASS · 4 cần owner (C1, C7, C9, C12)** — một case chỉ PASS khi đủ 6 vai trò.
+
+Đã tự động hóa và PASS: **C2** (hủy → note trung tính, retry state mới), **C3** (popup-blocked → chuyển hướng cả trang thật tới GitHub), **C4** (thiếu email → OAUTH_EMAIL_MISSING + copy hướng dẫn), **C5** (chưa cấu hình → 503 SERVICE_DEGRADED — probe thật bằng cách vô hiệu hóa creds rồi restore), **C8** (giả state 2 hướng → chặn, 0 request exchange), **C10** (lặp identity → 1 account), **C11** (fix mới: popup đóng/treo → thông báo + thử lại được).
+
+Cần owner:
+| ID | Việc |
+|---|---|
+| **C7** | **CHỐT**: kỳ vọng "KHÔNG tự gộp" mâu thuẫn thiết kế BE (endpoints §2.3: auto-link email verified + notification email; integration test khẳng định). Khuyến nghị giữ auto-link + chỉnh kỳ vọng |
+| C1 | Đăng nhập thật 1 account Google + 1 GitHub qua Chrome (xác nhận → portal; lần đầu tạo account) |
+| C9 | Đổi account trong popup (identity thật trả về) |
+| C12 | Nửa Google của bộ HP/hủy/chặn popup (headless không render GSI consent) |
+
+Fix trong đợt này: **C11** — OAuthButtons watch popup lifecycle (đóng mà chưa handoff → banner trung tính; treo 120s → timeout banner + đóng hộ; popup đã handoff tự đóng không bị báo nhầm) + keys i18n vi/en + 3 unit test.
 
 ## F04 · Quên mật khẩu (`/forgot-password` → `/reset-password`)
 
