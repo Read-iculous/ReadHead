@@ -200,11 +200,21 @@ Probe chạy **headed** (trình duyệt thật hiển thị từng bước cho o
 
 | ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
 |---|---|---|---|---|---|---|---|---|---|
-| F06-C1 | **HP:** Xóa tài khoản thành công | Được đưa tới `/goodbye`: màn trung tính + lời nhắc đã tải dữ liệu dự phòng trước khi xóa | | | - [ ] | | - [ ] | - [ ] | |
-| F06-C2 | **HP:** Nhìn các liên kết trên trang | KHÔNG có link nào dẫn vào khu đã đăng nhập (phiên đã hết) | | | | - [ ] | - [ ] | - [ ] | |
-| F06-C3 | **BD:** Bấm Back/Forward từ `/goodbye` | Không quay vào được portal — phải đăng nhập lại | | | | - [ ] | - [ ] | - [ ] | |
-| F06-C4 | **BD:** Refresh `/goodbye` | Vẫn màn tạm biệt, không redirect lạ | | | | | - [ ] | - [ ] | |
-| F06-C5 | **SEC:** Đăng ký lại bằng email vừa xóa → đăng nhập → xem dashboard | Account mới sạch bóng — không còn dữ liệu cũ | | | | - [ ] | - [ ] | - [ ] | |
+| F06-C1 | **HP:** Xóa tài khoản thành công | Được đưa tới `/goodbye`: màn trung tính + lời nhắc đã tải dữ liệu dự phòng trước khi xóa | - [x] | - [x] | - [x] | - [x] | - [x] | - [x] | ✅ PASS (sau 2 fix) — probe headed: xóa qua dialog THẬT trên /account (nhập mật khẩu) → DELETE 204 → `/goodbye` "Tài khoản đã được xóa". **F-L7 (P4)**: thêm lời nhắc xuất dữ liệu dự phòng vào dialog xóa ("Chưa tải dữ liệu dự phòng? Xuất dữ liệu trên Dashboard") + 1 dòng trên /goodbye. **F-L8 (P2)**: trước fix xóa xong bị đá về `/login` thay vì `/goodbye` — `forceSignOut()` re-render đồng bộ (zustand/useSyncExternalStore) làm `RequireAuth` bounce route `/account` cũ trước khi router kịp commit `/goodbye`; đã sửa: commit `/goodbye` trước, sign-out ở tick kế tiếp |
+| F06-C2 | **HP:** Nhìn các liên kết trên trang | KHÔNG có link nào dẫn vào khu đã đăng nhập (phiên đã hết) | - [x] | - [x] | - [x] | - [x] | - [x] | - [x] | ✅ PASS — probe: `/goodbye` có đúng 1 link duy nhất `/register` ("Tạo tài khoản mới"), 0 link vào khu protected. Unit test `GoodbyePage.test.tsx` khóa contract này (hrefs == ["/register"]) |
+| F06-C3 | **BD:** Bấm Back/Forward từ `/goodbye` | Không quay vào được portal — phải đăng nhập lại | - [x] | - [x] | - [x] | - [x] | - [x] | - [x] | ✅ PASS — probe: Back từ /goodbye → `/login?redirect=%2F` (không quay vào portal); truy cập trực tiếp `/account` → auth gate đá về `/login?redirect=%2Faccount` (phiên đã bị BE revoke khi xóa + store anon) |
+| F06-C4 | **BD:** Refresh `/goodbye` | Vẫn màn tạm biệt, không redirect lạ | - [x] | - [x] | - [x] | - [x] | - [x] | - [x] | ✅ PASS — probe: reload `/goodbye` → vẫn màn tạm biệt, URL giữ nguyên, h1 không đổi (route public, không guard can thiệp) |
+| F06-C5 | **SEC:** Đăng ký lại bằng email vừa xóa → đăng nhập → xem dashboard | Account mới sạch bóng — không còn dữ liệu cũ | - [x] | - [x] | - [x] | - [x] | - [x] | - [x] | ✅ PASS — probe: đăng ký lại đúng email → account MỚI id khác hoàn toàn (old `974769b4…` ≠ new `a74077bf…`), verify + login 200, profile mặc định (full_name "Fresh Owner" — marker của account cũ `F06-Marker-…` không còn) → hàng cũ đã xóa thật khỏi DB, không soft-delete |
+
+### F06 — Kết quả validate 2026-12-11 — HOÀN TẤT **5/5 PASS** (real-stack headed browser: portal :5174 + BE :8000; probe `probe-goodbye-validation.mjs` 6/6 checks)
+
+**Findings đã fix:**
+| ID | Mức | Nội dung |
+|---|---|---|
+| **F-L8** | P2 | Xóa tài khoản xong bị đá về `/login` thay vì `/goodbye`: `forceSignOut()` (zustand → `useSyncExternalStore` re-render đồng bộ) chạy trước khi router commit `/goodbye` → `RequireAuth` thấy `anon` trên route `/account` cũ → bounce `/login?redirect=%2Faccount`, nuốt lệnh navigate. Fix: navigate `/goodbye` trước, `forceSignOut()` ở tick kế tiếp (`setTimeout 0`) |
+| **F-L7** | P4 | Thiếu lời nhắc dữ liệu dự phòng: thêm vào dialog xóa (link "Xuất dữ liệu trên Dashboard") + 1 dòng trên `/goodbye`; unit test `GoodbyePage.test.tsx` khóa contract link duy nhất `/register` |
+
+**Ghi chú (ngoài checklist, phát hiện khi test mailbox owner):** account OAuth-only hiện KHÔNG thể đặt mật khẩu lần đầu — email §9.5 "Set a password" hứa flow dual-auth nhưng chưa có endpoint/UI (change_password → `NO_PASSWORD_SET`, admin send-reset-link chỉ gửi email thông tin, BE-29 chưa ship). Chờ owner quyết định.
 
 ## F07 · Kết nối token sang extension (`/connect-extension` + handoff)
 
