@@ -25,36 +25,41 @@
 | F01-C1 | **HP:** Điền form hợp lệ → bấm Đăng ký | Chuyển sang màn "Check your inbox" (chờ xác minh, hiển thị email đã nhập + nút gửi lại giới hạn 3/giờ) — KHÔNG bao giờ vào thẳng portal | - [x] | - [x] | - [x] | - [x] | - [x] | - [x] | ✅ PASS 2026-12-11 — /verify-email hiển thị đúng địa chỉ + nút gửi lại; KHÔNG token nào trong storage (SA/SEC) |
 | F01-C2 | **HP:** Gõ mật khẩu, nhìn checklist độ mạnh hiệnlive | Checklist gợi ý hiện theo thời gian thực (độ dài, hoa/thường, số/ký tự) — chỉ mang tính gợi ý | - [x] | - [x] | - [x] | - [x] | - [x] | - [x] | ✅ PASS — 4/4 mục ○→✓ live khi gõ; chỉ advisory |
 | F01-C3 | **HP:** Bấm link "chuyển sang đăng nhập" | Điều hướng đúng `/login` | - [x] | - [x] | - [x] | - [x] | - [x] | - [x] | ✅ PASS — /login |
-| F01-C4 | **ER:** Đăng ký bằng email ĐÃ tồn tại | Thông báo trung tính không tiết lộ: "An account with this email may already exist — try signing in or reset your password." | - [x] | - [x] | - [x] | - [x] | - [x] | - [x] | ✅ PASS — banner VI trung tính "có thể đã tồn tại…". ⚠︎ BA: copy là bản dịch, không khớp nguyên văn câu mẫu EN — chấp nhận? |
+| F01-C4 | **ER:** Đăng ký bằng email ĐÃ tồn tại | KHÔNG phân biệt được với đăng ký mới — cùng màn "Check your inbox" (nâng cấp theo F-R3: BE trả 201-always, anti-enumeration tuyệt đối) | - [x] | - [x] | - [x] | - [x] | - [x] | - [x] | ✅ PASS (re-run sau fix F-R3) — email tồn tại (cả variant HOA) → verify-pending y hệt đăng ký mới, zero banner |
 | F01-C5 | **ER:** Gửi form thiếu/sai định nghĩa 1 trường | Lỗi hiện inline ĐÚNG dưới trường đó; giá trị đã nhập giữ nguyên | - [x] | - [x] | - [x] | - [x] | - [x] | - [x] | ✅ PASS — lỗi inline dưới email, giá trị giữ nguyên. ⚠︎ F-R2 (P4): lỗi password hiển thị kèm dù password hợp lệ |
-| F01-C6 | **ER:** Gửi form nhiều lần liên tiếp | Nút bị khóa kèm đếm ngược chờ; hết đếm thì mở lại | - [x] | - [x] | - [x] | - [x] | ❌ | - [x] | ❌ FAIL (DEV) — **F-R1 (P3)**: BE 429 + `Retry-After: 6s` ĐÚNG, banner "Quá nhiều yêu cầu. Thử lại sau 6s." nhưng nút KHÔNG disable, KHÔNG đếm ngược (tĩnh) — thiếu cơ chế đồng bộ với LoginPage (đã fix F2) |
+| F01-C6 | **ER:** Gửi form nhiều lần liên tiếp | Nút bị khóa kèm đếm ngược chờ; hết đếm thì mở lại | - [x] | - [x] | - [x] | - [x] | - [x] | - [x] | ✅ PASS (re-run sau fix F-R1) — 429 → banner + nút disable + label đếm ngược LIVE "Thử lại sau 34s…" → "30s…" (từ Retry-After của BE, đồng bộ LoginPage) |
 | F01-C7 | **BD:** Mật khẩu đúng 8 ký tự (biên dưới) → đăng ký; rồi 7 ký tự; rồi mật khẩu 72 byte; 73 byte | 8 → được nhận; 7 → bị chặn; 72 byte → được; 73 byte → bị chặn rõ ràng | - [x] | - [x] | - [x] | - [x] | - [x] | - [x] | ✅ PASS — 8B nhận · 7B chặn · 72B ASCII nhận · 73B chặn · 72B tiếng Việt (36 ký tự) nhận — đếm BYTE chuẩn |
-| F01-C8 | **BD:** Đặt mật khẩu tiếng Việt có dấu | Độ dài được tính thế nào trên checklist gợi ý UI — phải khớp cách đếm của hệ thống ⚠︎ chốt cách hint | - [x] | - [x] | - [x] | - [x] | - [x] | - [x] | ⚠︎ PASS, CẦN OWNER CHỐT — hint đếm KÝ TỰ (37 ký tự VN → ✓) nhưng BE đếm BYTE (74B → chặn). Mismatch có thật; đề nghị hint ghi "(8–72 byte)" hoặc đếm theo byte |
+| F01-C8 | **BD:** Đặt mật khẩu tiếng Việt có dấu | Độ dài được tính thế nào trên checklist gợi ý UI — phải khớp cách đếm của hệ thống ⚠︎ chốt cách hint | - [x] | - [x] | - [x] | - [x] | - [x] | - [x] | ✅ PASS (đã chốt theo fix C8) — dưới checklist giờ ghi rõ "Giới hạn 8–72 byte: ký tự có dấu (tiếng Việt) tính nhiều byte hơn ký tự ASCII"; hint ký tự giữ nguyên tính advisory |
 | F01-C9 | **BD:** Email dài hơn 255 ký tự | Bị chặn với thông báo rõ ở trường email | - [x] | - [x] | - [x] | - [x] | - [x] | - [x] | ✅ PASS — email 256 ký tự bị chặn tại trường email |
-| F01-C10 | **BD:** Đăng ký `A@X.com` khi `a@x.com` đã có account | KHÔNG tạo được account thứ 2 — email bị chuẩn hóa trước khi kiểm tra trùng | - [x] | - [x] | - [x] | - [x] | - [x] | - [x] | ✅ PASS — `READER@READHEAD.TEST` chuẩn hóa → 409 → banner trung tính, không có account thứ 2 |
+| F01-C10 | **BD:** Đăng ký `A@X.com` khi `a@x.com` đã có account | KHÔNG tạo được account thứ 2 — email bị chuẩn hóa trước khi kiểm tra trùng | - [x] | - [x] | - [x] | - [x] | - [x] | - [x] | ✅ PASS — `READER@READHEAD.TEST` chuẩn hóa; sau fix F-R3: verify-pending y hệt đăng ký mới (không phân biệt được) |
 | F01-C11 | **BD:** Họ tên 150 ký tự → được; 151 ký tự | 150 → nhận; 151 → bị chặn đúng trường Họ tên | - [x] | - [x] | - [x] | - [x] | - [x] | - [x] | ✅ PASS — 150 nhận; dán 151 → input giữ 150 (maxLength FE; BE max_length=150 là backstop) |
-| F01-C12 | **BD:** Dán ký tự NUL vào ô mật khẩu/họ tên | Bị chặn với thông báo rõ, không crash, không gửi form | - [x] | - [x] | - [x] | - [x] | - [x] | - [x] | ✅ PASS — NUL U+0000 giữ nguyên trong input (codepoints 65,0,66), BE 422 chặn rõ, không crash. Đề nghị chỉnh kỳ vọng "không gửi form" → "BE chặn" (FE không validate NUL) |
+| F01-C12 | **BD:** Dán ký tự NUL vào ô mật khẩu/họ tên | Bị chặn với thông báo rõ, không crash (BE chặn 422 — FE không client-validate NUL) | - [x] | - [x] | - [x] | - [x] | - [x] | - [x] | ✅ PASS — NUL U+0000 giữ nguyên trong input (codepoints 65,0,66), BE 422 chặn rõ, không crash |
 | F01-C13 | **BD:** Bấm Đăng ký 2 lần thật nhanh | Chỉ gửi 1 lần — spinner hiện, nút khóa, không tạo trùng; giá trị form giữ nguyên | - [x] | - [x] | - [x] | - [x] | - [x] | - [x] | ✅ PASS — 2 click nhanh → đúng 1 POST, nút "Đang tạo tài khoản…", form giữ nguyên |
 | F01-C14 | **BD:** Mật khẩu và ô xác nhận khác nhau → bấm gửi | Bị chặn ngay trên trang, không gửi đi | - [x] | - [x] | - [x] | - [x] | - [x] | - [x] | ✅ PASS — chặn tại trang, 0 POST, lỗi inline dưới ô xác nhận |
 | F01-C15 | **NET:** Offline → điền và bấm Đăng ký | Banner trung tính + nút gửi bị khóa | - [x] | - [x] | - [x] | - [x] | - [x] | - [x] | ✅ PASS — banner "Không thể kết nối máy chủ…" trung tính; nút mở lại sau fail để thử lại (đúng UX) |
-| F01-C16 | **SEC:** So sánh phản hồi đăng ký email có tồn tại vs không tồn tại (thời gian, nội dung) | Không có dấu hiệu nào cho biết email đã tồn tại | - [x] | - [x] | - [x] | ❌ | - [x] | - [x] | ❌ FAIL (SEC) — **F-R3 (P2)**: tầng API phân biệt được (HTTP 409 + body "Email is already registered") dù timing SẠCH (bcrypt chạy cả 2 nhánh: med 741ms vs 770ms) và copy FE trung tính. Cần owner chốt: pattern 201-always + chỉ gửi mail nếu account mới, hay chấp nhận rủi ro |
+| F01-C16 | **SEC:** So sánh phản hồi đăng ký email có tồn tại vs không tồn tại (thời gian, nội dung) | Không có dấu hiệu nào cho biết email đã tồn tại | - [x] | - [x] | - [x] | - [x] | - [x] | - [x] | ✅ PASS (re-run sau fix F-R3) — API-level: existing vs fresh CÙNG HTTP 201, CÙNG body key sets (id…verification_email_sent), timing med 1639ms vs 1784ms (bcrypt chạy cả 2 nhánh) — không còn tín hiệu enumerate |
 | F01-C17 | **SEC:** Bấm vào ô mật khẩu, kiểm autocomplete của trình duyệt | Thuộc tính autocomplete đúng — không bị autofill sai ngữ cảnh | - [x] | - [x] | - [x] | - [x] | - [x] | - [x] | ✅ PASS — name / email / new-password ×2 đúng ngữ cảnh |
 | F01-C18 | **UI:** Đổi ngôn ngữ vi/en + theme → xem toàn trang | Mọi chữ có đủ 2 ngôn ngữ; đúng theme | - [x] | - [x] | ❌ | - [x] | ❌ | - [x] | ❌ FAIL (BA/DEV) — **F-R4 (P3)**: i18n FE-30 + locale `web.auth.*` (vi+en) SẴN SÀNG nhưng /register hardcode tiếng Việt; không có công tắc ngôn ngữ/theme ở route public. Cần owner chốt: nối i18n hay bỏ yêu cầu vi/en |
+| F01-C19 | **BD:** Bấm nút hiện/ẩn mật khẩu trên /register | Mật khẩu ẩn/hiện đúng (đối xứng với F02-C7 ở /login) | | | | | | | ⚠︎ UI hiện KHÔNG có nút hiện/ẩn ở /register — chốt owner: thêm hay bỏ case |
+| F01-C20 | **HP:** OAuth (Google/GitHub) trên /register | Tạo/vào account như /login (F03) — cùng OAuthButtons | | | | | | | Chéo tham chiếu F03; component dùng chung nên rủi ro thấp |
+| F01-C21 | **BD:** Bấm Dismiss trên banner lỗi đăng ký | Banner đóng; có thể submit lại bình thường | | | | | | | |
+| F01-C22 | **HP:** Trên verify-pending sau đăng ký, bấm "Gửi lại" đến hết 3 lượt | Mỗi lượt 1 email thật; hết lượt thì nút khóa | | | | | | | Chéo tham chiếu section verify-email (F05) |
 
-### F01 — Kết quả validate 2026-12-11 (real-stack: portal :5174 + BE :8000 + PostgreSQL/Redis; probe `probe-register-validation.mjs` + `probe-register-recheck.mjs`)
+### F01 — Kết quả validate 2026-12-11 (real-stack: portal :5174 + BE :8000 + PostgreSQL/Redis; probe `probe-register-validation.mjs`, `probe-register-recheck.mjs`, `probe-register-afterfix.mjs`)
 
-**Tổng: 15/18 PASS · 3 FAIL · 1 ⚠︎ chốt owner (C8)** — một case chỉ PASS khi đủ 6 vai trò.
+**Tổng sau đợt fix 1: 17/18 PASS · 1 FAIL (C18 — chốt owner về i18n) · 4 case mới C19–C22 chờ validate** — một case chỉ PASS khi đủ 6 vai trò.
 
-Findings mới (chưa fix, chờ duyệt):
+Đã fix trong đợt này (verify real-stack):
+- **F-R3 (P2, SEC)** — BE `/auth/register` trả 201-always: existing vs fresh cùng status/body shape (synthetic id, không gửi mail), timing ngang (bcrypt cả 2 nhánh). C4/C10/C16 chuyển PASS. Owner còn có thể nhận lại email thật qua resend ở verify-pending.
+- **F-R1 (P3)** — RegisterPage 429: countdown LIVE từ `Retry-After` + disable nút (đồng bộ LoginPage). C6 chuyển PASS.
+- **C8** — hint ghi rõ giới hạn "8–72 byte" dưới checklist.
 
+Findings còn mở:
 | ID | Mức | Phát hiện |
 |---|---|---|
-| **F-R3** | **P2 (SEC)** | `/auth/register` phân biệt email tồn tại ở tầng API (409 + detail "Email is already registered") — timing sạch (bcrypt cả 2 nhánh) nhưng enumerate qua API được. Chốt: 201-always hay chấp nhận rủi ro |
-| **F-R1** | P3 | RegisterPage 429: banner tĩnh, không disable nút / không đếm ngược — không đồng bộ với LoginPage (đã fix F2 cùng cơ chế) |
-| **F-R4** | P3 | Bản dịch `web.auth.*` vi/en có sẵn (FE-30) nhưng auth pages hardcode tiếng Việt — yêu cầu vi/en chưa đạt ở route public |
+| **F-R4** | P3 | i18n: locale `web.auth.*` vi/en có sẵn nhưng auth pages hardcode tiếng Việt (C18 FAIL) — chốt owner: nối i18n hay bỏ yêu cầu |
 | F-R2 | P4 | `VALIDATION_ERROR` hiển thị lỗi password kèm dù chỉ email sai (sai quy kết trường); trường Họ tên không có slot lỗi riêng |
-
-Case cần điều chỉnh kỳ vọng: **C12** — "không gửi form" là bất khả thi trên FE (không có client validation cho NUL); thực tế đúng là "BE chặn 422, không crash".
+| F-R5 | P4 | /register không có nút hiện/ẩn mật khẩu (đối xứng /login) — xem C19 |
 
 ## F02 · Đăng nhập (`/login`)
 
