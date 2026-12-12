@@ -78,11 +78,11 @@
 | ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
 |---|---|---|---|---|---|---|---|---|---|
 | F04-C1 | **HP:** Bấm xóa key đang là default | Warning dialog "default sẽ reset về None"; xác nhận → key mất khỏi vault | | | - [x] | | - [x] | - [x] | probe `probe-f07-f01-f04-byok.mjs` 30/30 PASS (mock OpenAI-compatible trên LAN 192.168.1.5): xóa key default → warning; xác nhận → key mất + toast "Đã xóa key" |
-| F04-C2 | **HP:** Sau khi xóa default, dùng extension stream → bấm liên kết lỗi trên extension | Stream báo lỗi "chưa có key active"; deep-link mở đúng trang `/settings` vault trên portal | | | | | - [ ] | - [ ] | `NO_ACTIVE_API_KEY` — ⚠️ chờ extension probe (group 2: stream NO_ACTIVE_API_KEY + deep-link) |
+| F04-C2 | **HP:** Sau khi xóa default, dùng extension stream → bấm liên kết lỗi trên extension | Stream báo lỗi "chưa có key active"; deep-link mở đúng trang `/settings` vault trên portal | | | | | - [x] | - [x] | `NO_ACTIVE_API_KEY` — probe run8 29/29 PASS: stream lỗi → banner "Chưa có API key đang bật cho provider này." + nút "Mở Cài đặt (vault)" mở đúng portal /settings. Fix kèm REAL BUG: ErrorBanner không render caller children (JSX transform phát children tĩnh sau spread, ghi đè props.children) → +3 unit test regression (vitest 840 pass) |
 | F04-C3 | **ER:** Trên máy B, bấm xóa key đã bị xóa từ máy A rồi refresh vault | Màn sạch sẽ — key biến mất, không hiện lỗi lạ, không crash | | | | | - [x] | - [x] | `404 API_KEY_NOT_FOUND` hiển thị nhẹ nhàng — probe `probe-f07-f01-f04-byok.mjs` 30/30 PASS (mock OpenAI-compatible trên LAN 192.168.1.5): máy B xóa key đã bị máy A xóa → 404 → toast "Key đã không còn trong vault.", row biến mất, 0 page error |
 | F04-C4 | **BD:** Xóa key KHÔNG phải default | Default của provider khác giữ nguyên; không hiện warning | | | | | - [x] | - [x] | probe `probe-f07-f01-f04-byok.mjs` 30/30 PASS (mock OpenAI-compatible trên LAN 192.168.1.5): xóa key không default → dialog không warning reset, chỉ "Key sẽ bị xóa khỏi vault." |
 | F04-C5 | **BD:** Xóa key rồi thêm lại cùng provider trong ~1 phút | Vault hiển thị state sạch — không stale badge sai, không row mồ côi | | | | | - [x] | - [x] | probe `probe-f07-f01-f04-byok.mjs` 30/30 PASS (mock OpenAI-compatible trên LAN 192.168.1.5): xóa → thêm lại cùng provider → state sạch (không stale badge, đúng 1 row) |
-| F04-C6 | **SYNC:** Xóa key trên máy A → máy B dùng extension stream lần kế | Stream máy B báo lỗi "chưa có key active" như máy A | - [ ] | | | | - [ ] | - [ ] | ⚠️ chờ extension probe (group 2: stream máy B sau khi máy A xóa) |
+| F04-C6 | **SYNC:** Xóa key trên máy A → máy B dùng extension stream lần kế | Stream máy B báo lỗi "chưa có key active" như máy A | - [x] | | | | - [x] | - [x] | probe run8 29/29 PASS: máy A DELETE /api-keys → 204; máy B (context Chromium thứ 2, cùng user) stream lần kế → no-key banner như máy A, 0 page error |
 
 ---
 
@@ -94,10 +94,10 @@
 
 | ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
 |---|---|---|---|---|---|---|---|---|---|
-| F05-C1 | **HP:** Trong nhóm "Kiểu trình bày", chọn Bong bóng chat / Side panel → lưu; mở extension sau khi sync | Lưu thành công; extension chuyển đúng kiểu đã chọn sau sync | - [ ] | | - [ ] | | - [ ] | - [ ] | |
-| F05-C2 | **ER:** Gửi giá trị enum sai từ client lỗi | Màn hiện inline lỗi ở nhóm Kiểu trình bày, không lưu, UI không kẹt | | | | | - [ ] | - [ ] | |
-| F05-C3 | **SYNC:** Máy A chọn bubble, máy B chọn side_panel → cả 2 mở lại settings sau sync | Giá trị lưu sau cùng thắng; cả 2 máy hiển thị CÙNG 1 giá trị, không lật qua lại; không còn giá trị "cục bộ mỗi máy" | - [ ] | | | | - [ ] | - [ ] | FE đã bỏ device-local fallback (GAP-08) |
-| F05-C4 | **BD:** Đổi kiểu trình bày trong lúc extension đang stream | Stream hiện tại giữ nguyên không ngắt (xem file 02 F10-C8) | - [ ] | | | | - [ ] | | |
+| F05-C1 | **HP:** Trong nhóm "Kiểu trình bày", chọn Bong bóng chat / Side panel → lưu; mở extension sau khi sync | Lưu thành công; extension chuyển đúng kiểu đã chọn sau sync | - [x] | | - [x] | | - [x] | - [x] | probe run8 29/29 PASS: mode=bubble → "Hỏi AI" mở bubble in-page (iframe trong overlay); mode=side_panel → KHÔNG iframe in-page |
+| F05-C2 | **ER:** Gửi giá trị enum sai từ client lỗi | Màn hiện inline lỗi ở nhóm Kiểu trình bày, không lưu, UI không kẹt | | | | | - [x] | - [x] | probe run8: PATCH presentation_mode="floating_window" (client lỗi) → 422 chặn, value giữ nguyên "bubble"; control trên UI là enum-select nên không tự sinh giá trị sai |
+| F05-C3 | **SYNC:** Máy A chọn bubble, máy B chọn side_panel → cả 2 mở lại settings sau sync | Giá trị lưu sau cùng thắng; cả 2 máy hiển thị CÙNG 1 giá trị, không lật qua lại; không còn giá trị "cục bộ mỗi máy" | - [x] | | | | - [x] | - [x] | FE đã bỏ device-local fallback (GAP-08) — probe run8: 2 máy đổi khác nhau → last-write-wins (side_panel), cả 2 cùng giá trị, reload ổn định |
+| F05-C4 | **BD:** Đổi kiểu trình bày trong lúc extension đang stream | Stream hiện tại giữ nguyên không ngắt (xem file 02 F10-C8) | - [x] | | | | - [x] | | | probe run8: đổi mode GIỮA stream (không reload panel) → turn hoàn tất chars=100, persist DB rowsDelta=1 |
 
 ## F06 · Persona & Explanation level
 
@@ -114,9 +114,9 @@
 
 | ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
 |---|---|---|---|---|---|---|---|---|---|
-| F07-C1 | **HP:** Toggle "Dwell tracking" (mặc định bật) + "Proactive assistance" + chọn sensitivity low/medium/high → lưu | Lưu ok; extension hỗ trợ chủ động theo ngưỡng 45/25/15s tương ứng low/med/high | | | - [ ] | | - [ ] | - [ ] | |
-| F07-C2 | **SYNC:** Tắt dwell → máy extension sync pull | Chip dwell trên extension ngừng hiện sau sync | | | | | - [ ] | - [ ] | |
-| F07-C3 | **BD:** Tắt dwell nhưng bật proactive assistance → quan sát extension | Không còn chip dwell, không đo thời gian đọc; quan sát insight chip có phụ thuộc dwell không — hiện trạng cần xác nhận | | | | | - [ ] | | ⚠︎ cần owner chốt phụ thuộc nào cái nào |
+| F07-C1 | **HP:** Toggle "Dwell tracking" (mặc định bật) + "Proactive assistance" + chọn sensitivity low/medium/high → lưu | Lưu ok; extension hỗ trợ chủ động theo ngưỡng 45/25/15s tương ứng low/med/high | | | - [x] | | - [x] | - [x] | probe run8 29/29 PASS: sensitivity=high → proactive hint bắn sau 14s (đúng ngưỡng ~15s, không phải 45s default); dwell+proactive+sensitivity lưu đủ |
+| F07-C2 | **SYNC:** Tắt dwell → máy extension sync pull | Chip dwell trên extension ngừng hiện sau sync | | | | | - [x] | - [x] | probe run8: tắt dwell → sync sang extension → 22s quan sát 0 POST /ai/proactive-suggest |
+| F07-C3 | **BD:** Tắt dwell nhưng bật proactive assistance → quan sát extension | Không còn chip dwell, không đo thời gian đọc; quan sát insight chip có phụ thuộc dwell không — hiện trạng cần xác nhận | | | | | - [x] | | Owner chốt: 2 setting lưu ĐỘC LẬP; chip insight phụ thuộc dwell ⇒ dwell OFF thì không chip. Probe run8: dwell=false, proactive=true, 0 posts |
 | F07-C4 | **ER:** Gửi sensitivity giá trị lạ từ client lỗi | Màn hiện inline lỗi, không lưu | | | | | - [ ] | - [ ] | |
 
 ## F08 · Gaze tracking (webcam)
@@ -125,11 +125,11 @@
 
 | ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
 |---|---|---|---|---|---|---|---|---|---|
-| F08-C1 | **HP:** Bật "Gaze tracking" lần đầu tiên | Consent card camera hiện TRƯỚC khi lưu — nêu rõ: chạy local, không lưu ảnh, tắt được mọi lúc; chỉ sau khi đồng ý setting mới được lưu | | | - [ ] | - [ ] | - [ ] | - [ ] | |
+| F08-C1 | **HP:** Bật "Gaze tracking" lần đầu tiên | Consent card camera hiện TRƯỚC khi lưu — nêu rõ: chạy local, không lưu ảnh, tắt được mọi lúc; chỉ sau khi đồng ý setting mới được lưu | | | - [x] | - [x] | - [x] | - [x] | probe run8 29/29 PASS: bật gaze lần đầu → dialog "Bật gaze tracking?" hiện TRƯỚC khi lưu; "Đồng ý & bật" → gaze_assist_enabled=true |
 | F08-C2 | **HP:** Đồng ý consent → làm theo hướng dẫn trên màn hình | Hướng dẫn calibration 13 điểm + màn test; chọn độ nhạy low/med/high; heatmap là tùy chọn | | | | | - [ ] | - [ ] | |
 | F08-C3 | **BD:** Từ chối quyền camera ở prompt của trình duyệt | Trang hiện hướng dẫn xử lý (không crash); engine KHÔNG bật | | | | | - [ ] | - [ ] | |
-| F08-C4 | **HP:** Bật Privacy Mode khi gaze đang bật | Note *"engine tạm dừng"* hiện cạnh toggle; engine pause và buffer xóa | | | | - [ ] | - [ ] | - [ ] | |
-| F08-C5 | **BD:** Trong consent card, bấm từ chối | Setting KHÔNG được lưu; toggle quay về OFF | | | | - [ ] | - [ ] | - [ ] | |
+| F08-C4 | **HP:** Bật Privacy Mode khi gaze đang bật | Note *"engine tạm dừng"* hiện cạnh toggle; engine pause và buffer xóa | | | | - [x] | - [x] | - [x] | probe run8: gaze ON + Privacy Mode ON → note "engine tạm dừng" hiện cạnh toggle |
+| F08-C5 | **BD:** Trong consent card, bấm từ chối | Setting KHÔNG được lưu; toggle quay về OFF | | | | - [x] | - [x] | - [x] | probe run8: "Để sau" → GET settings xác nhận gaze_assist_enabled=false |
 | F08-C6 | **BD:** Bật gaze trên máy A (đã consent) → máy B sync sang ON → quan sát máy B | Hiện trạng cần xác nhận: máy B có bắt đầu camera ngay hay hiện consent lại | | | | - [ ] | - [ ] | | ⚠︎ cần owner chốt (consent per-device khuyến nghị) |
 | F08-C7 | **BD:** Tắt gaze khi engine đang chạy | Camera release ngay — đèn camera máy tắt, engine dừng ngay trên trang | | | | | - [ ] | - [ ] | |
 | F08-C8 | **SEC:** Bật rồi tắt gaze, theo dõi indicator webcam của hệ điều hành | Indicator OS bật đúng khi engine chạy, tắt khi pause/tắt | | | | - [ ] | - [ ] | - [ ] | |
@@ -143,13 +143,13 @@
 |---|---|---|---|---|---|---|---|---|---|
 | F09-C1 | **HP:** Nhìn toggle Auto-gen quiz lúc đầu; bật → đọc bài đạt điều kiện | Mặc định TẮT; bật → hệ thống tự gen quiz theo nội dung + thời gian đọc, 1 lần/bài | | | - [ ] | | - [ ] | - [ ] | |
 | F09-C2 | **HP:** Bật Re-render + điền các ô profile accessibility đúng giới hạn; rồi thử nhập ngoài giới hạn | Đúng giới hạn → lưu ok; ngoài giới hạn → màn hiện inline lỗi, không lưu | | | | | - [ ] | - [ ] | |
-| F09-C3 | **HP:** Bật re-render trên trang, thu phóng/đổi màn hình, tắt rồi bật lại nhanh | Bionic paint từng dòng pretext đúng font — chữ không bị browser wrap lại; đổi DPR → overlay tự vẽ lại nét; bật/tắt lại không đè 2 lớp, không lỗi cache | - [ ] | | | | - [ ] | - [ ] | ADR-20 (gates fonts.load + clearCache) |
-| F09-C4 | **HP:** Tắt re-render trên trang đang overlay | Trang phục hồi tức thì (không có độ trễ cảm nhận được) | | | | | - [ ] | - [ ] | |
-| F09-C5 | **BD:** Kéo font size về đúng biên -8 và +24; rồi thử -9 và +25 | Biên -8/+24 → nhận; -9/+25 → màn hiện inline lỗi | | | | | - [ ] | - [ ] | |
-| F09-C6 | **BD:** Đặt line_spacing đúng biên 1 và 3; rồi thử 0 và 4 | Biên 1/3 → nhận; 0/4 → màn hiện inline lỗi | | | | | - [ ] | - [ ] | |
-| F09-C7 | **BD:** Bật overlay trên trang có ảnh / code block / iframe | Các element đó giữ nguyên native, không bị vẽ đè | | | | | - [ ] | - [ ] | ADR-20 constraint |
-| F09-C8 | **BD:** Bật overlay trên trang tiếng Ả Rập RTL | Chiều cao dòng giữ parity (paint theo pretext) — layout không trôi | | | | | - [ ] | - [ ] | ADR-20 test |
-| F09-C9 | **BD:** Bật overlay trên trang SPA (React) rồi cho trang re-render; tắt toggle | Overlay không làm host trang crash; tắt toggle → sạch hoàn toàn | | | | | - [ ] | - [ ] | |
+| F09-C3 | **HP:** Bật re-render trên trang, thu phóng/đổi màn hình, tắt rồi bật lại nhanh | Bionic paint từng dòng pretext đúng font — chữ không bị browser wrap lại; đổi DPR → overlay tự vẽ lại nét; bật/tắt lại không đè 2 lớp, không lỗi cache | - [x] | | | | - [x] | - [x] | ADR-20 (gates fonts.load + clearCache) — probe run8: spans áp đúng + text nguyên vẹn; DPR override 2x → spans nguyên vẹn, text không đổi, 0 lỗi mới (bionic là DOM spans nên luôn nét); bật/tắt lại nested=0 |
+| F09-C4 | **HP:** Tắt re-render trên trang đang overlay | Trang phục hồi tức thì (không có độ trễ cảm nhận được) | | | | | - [x] | - [x] | probe run8: restore=4ms, spans=0, text nguyên vẹn |
+| F09-C5 | **BD:** Kéo font size về đúng biên -8 và +24; rồi thử -9 và +25 | Biên -8/+24 → nhận; -9/+25 → màn hiện inline lỗi | | | | | - [x] | - [x] | probe run8: -8/+24 → 200 nhận; -9/+25 → 422 chặn |
+| F09-C6 | **BD:** Đặt line_spacing đúng biên 1 và 3; rồi thử 0 và 4 | Biên 1/3 → nhận; 0/4 → màn hiện inline lỗi | | | | | - [x] | - [x] | probe run8: 1/3 → 200 nhận; 0/4 → 422 chặn |
+| F09-C7 | **BD:** Bật overlay trên trang có ảnh / code block / iframe | Các element đó giữ nguyên native, không bị vẽ đè | | | | | - [x] | - [x] | ADR-20 constraint — probe run8: code block 0 span bionic + text giữ nguyên, img complete, iframe nguyên |
+| F09-C8 | **BD:** Bật overlay trên trang tiếng Ả Rập RTL | Chiều cao dòng giữ parity (paint theo pretext) — layout không trôi | | | | | - [x] | - [x] | ADR-20 test — probe run8: dir=rtl giữ nguyên, spans áp dụng, overflow ngang = 0px |
+| F09-C9 | **BD:** Bật overlay trên trang SPA (React) rồi cho trang re-render; tắt toggle | Overlay không làm host trang crash; tắt toggle → sạch hoàn toàn | | | | | - [x] | - [x] | probe run8: SPA swap nội dung → 0 page error; tắt toggle → 0 span sót, text đúng |
 | F09-C10 | **SYNC:** Cấu hình profile accessibility trên máy A → máy B mở `/settings` | Máy B hiển thị cùng typography — sync đủ profile | - [ ] | | | | - [ ] | - [ ] | |
 
 ---
@@ -188,14 +188,14 @@
 
 | ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
 |---|---|---|---|---|---|---|---|---|---|
-| F12-C1 | **HP:** Gõ domain vào tag input → Enter → lưu; mở extension trên domain đó | Chip domain hiện trong list; extension chặn domain ngay sau lưu | | | - [ ] | | - [ ] | - [ ] | |
-| F12-C2 | **HP:** Thêm `*.bank.com` rồi thêm `bank.com` (exact); thử extension trên subdomain | Wildcard lưu ok và match subdomain; không wildcard thì chỉ match exact | | | | - [ ] | - [ ] | - [ ] | |
+| F12-C1 | **HP:** Gõ domain vào tag input → Enter → lưu; mở extension trên domain đó | Chip domain hiện trong list; extension chặn domain ngay sau lưu | | | - [x] | | - [x] | - [x] | probe run8 29/29 PASS: portal tag input + Enter → chip "localhost" trong list; extension đang mở trang đó → teardown surface visible rỗng + panel banner chặn + 0 request /ai/* outbound. Ghi chú DEV: FE-13 quiz chip là scaffolding ẩn display:none trong closed shadow (evaluate() bị gate extensionActive nên không bao giờ hiện trên domain chặn) — inert, không phải surface sống |
+| F12-C2 | **HP:** Thêm `*.bank.com` rồi thêm `bank.com` (exact); thử extension trên subdomain | Wildcard lưu ok và match subdomain; không wildcard thì chỉ match exact | | | | - [x] | - [x] | - [x] | probe run8: *.localtest.me chặn sub.localtest.me; exact sub.localtest.me cũng chặn; exact other.localtest.me thì KHÔNG (overlay boot bình thường) |
 | F12-C3 | **BD:** Dán URL đầy đủ (`https://…`, có `/` hoặc `:`); thêm tới vượt 100 mục hoặc domain >255 ký tự | Từ chối rõ ràng ngay tại input với thông báo cụ thể; không lưu mục sai | | | | | - [ ] | - [ ] | |
 | F12-C4 | **BD:** Thêm domain trùng (exact trùng + overlap với wildcard có sẵn) | Hiện trạng cần xác nhận: dedupe im lặng hay cảnh báo trùng | | | | | - [ ] | | ⚠︎ cần owner chốt |
 | F12-C5 | **BD:** Nhập domain CHỮ HOA / idn (có dấu tiếng Việt) | Hiện trạng cần xác nhận: chip có được normalize trước khi lưu | | | | - [ ] | - [ ] | | ⚠︎ cần owner chốt |
-| F12-C6 | **ER:** Thêm vào blacklist domain mà extension đang stream | Hiện trạng cần xác nhận: stream hiện tại bị cắt ngay hay được chạy xong | | | | - [ ] | - [ ] | | ⚠︎ cần owner chốt |
+| F12-C6 | **ER:** Thêm vào blacklist domain mà extension đang stream | Hiện trạng cần xác nhận: stream hiện tại bị cắt ngay hay được chạy xong | | | | - [x] | - [x] | | Owner chốt: admission-time — stream ĐÃ admit được chạy xong, nội dung persist; lượt SAU mới bị gate chặn. Probe run8: đợi /ai/stream 200 (admit) rồi PATCH blacklist giữa stream → turn hoàn tất chars=79, rowsDelta=1 |
 | F12-C7 | **SEC:** Bypass client-side bằng cách sửa settings qua console (case SEC dùng DevTools) | Server vẫn chặn domain bằng thông báo blacklist — không qua được; defense-in-depth | | | | - [ ] | - [ ] | - [ ] | `DOMAIN_BLOCKED_BY_PRIVACY` chặn server-side |
-| F12-C8 | **SYNC:** Thêm domain blacklist máy A → máy B sync pull | Gate áp dụng ngay trên máy B | - [ ] | | | | - [ ] | - [ ] | |
+| F12-C8 | **SYNC:** Thêm domain blacklist máy A → máy B sync pull | Gate áp dụng ngay trên máy B | - [x] | | | | - [x] | - [x] | probe run8: máy A PATCH blacklist → máy B (context thứ 2) sync → trang cùng domain boot KHÔNG có overlay (gate áp dụng ngay) |
 | F12-C9 | **UI:** Gõ rồi Enter tạo chip; bấm nút x trên chip để remove; paste nhiều domain cách nhau cùng lúc | Tag input hoạt động: Enter tạo chip, x remove; paste nhiều domain → hiện trạng cần xác nhận | | | - [ ] | | - [ ] | | ⚠︎ cần owner chốt |
 
 ## F13 · Data Protection mode & Personalization consent
