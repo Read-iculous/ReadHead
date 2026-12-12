@@ -22,12 +22,12 @@
 
 | ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
 |---|---|---|---|---|---|---|---|---|---|
-| F01-C1 | **HP:** Đăng nhập bằng account thường | Vào thẳng Trang chủ `/` | | | - [ ] | | - [ ] | - [ ] | |
-| F01-C2 | **HP:** Đăng nhập bằng account admin | Được đưa tới trang Admin thay vì Trang chủ | | | - [ ] | | - [ ] | - [ ] | |
-| F01-C3 | **SEC:** Chưa đăng nhập, gõ tay địa chỉ `/` | Bị đưa về trang đăng nhập; không lộ nội dung nào của trang chủ | | | | - [ ] | - [ ] | - [ ] | |
-| F01-C4 | **BD:** Admin bị thu hồi quyền giữa phiên khi đang mở trang chủ | Trang chủ vẫn dùng được bình thường; thao tác admin kế tiếp báo không đủ quyền | | | | - [ ] | - [ ] | - [ ] | |
-| F01-C5 | **BD:** Refresh trang chủ | Trạng thái giữ nguyên — không văng về login, không lặp redirect | | | | | - [ ] | - [ ] | |
-| F01-C6 | **BD:** Mở trực tiếp link một bài hướng dẫn | Mở đúng bài đó; link chia sẻ dùng được ⚠︎ chốt format URL share | | | - [ ] | | - [ ] | | ⚠︎ cần owner chốt |
+| F01-C1 | **HP:** Đăng nhập bằng account thường | Vào thẳng Trang chủ `/` | | | - [x] | | - [x] | - [x] | ✅ PASS — probe headed: login reader → URL `/`, "Trung tâm trợ giúp ReadHead" hiển thị |
+| F01-C2 | **HP:** Đăng nhập bằng account admin | Được đưa tới trang Admin thay vì Trang chủ | | | - [x] | | - [x] | - [x] | ✅ PASS — probe: login admin → `/admin/telemetry` (AdminLayout), không rơi vào `/` |
+| F01-C3 | **SEC:** Chưa đăng nhập, gõ tay địa chỉ `/` | Bị đưa về trang đăng nhập; không lộ nội dung nào của trang chủ | | | | - [x] | - [x] | - [x] | ✅ PASS — probe: context sạch gõ `/` → `/login?redirect=%2F`, form login hiển thị, 0 nội dung trang chủ lộ |
+| F01-C4 | **BD:** Admin bị thu hồi quyền giữa phiên khi đang mở trang chủ | Trang chủ vẫn dùng được bình thường; thao tác admin kế tiếp báo không đủ quyền | | | | - [x] | - [x] | - [x] | ✅ PASS — probe thật: admin đang mở `/` → DB revoke role (giữa phiên) → reload trang chủ vẫn render bình thường (role FE chưa đổi, không chặn trang public) → vào `/admin/telemetry`: 403 `FORBIDDEN_RESOURCE` đầu tiên là tín hiệu → demote role + đá về `/dashboard` (thiết kế FE-20: không polling, signal từ API call đầu tiên). DB đã restore role admin |
+| F01-C5 | **BD:** Refresh trang chủ | Trạng thái giữ nguyên — không văng về login, không lặp redirect | | | | | - [x] | - [x] | ✅ PASS — probe: reload ×2 → vẫn `/`, nội dung nguyên vẹn |
+| F01-C6 | **BD:** Mở trực tiếp link một bài hướng dẫn | Mở đúng bài đó; link chia sẻ dùng được ⚠︎ chốt format URL share | | | - [x] | | - [x] | | ✅ PASS — probe: 4 deep-link `/docs/{installation,byok-setup,accessibility,troubleshooting}` + `/docs` index mở đúng bài; **`/docs/*` là public static docs (FE-22, không auth) nên link chia sẻ dùng được cả khi CHƯA đăng nhập** (đã probe unauth). ⚠︎ OWNER CHỐT format: URL share hiện tại = `http://localhost:5174/docs/<article-id>` — ổn không? |
 
 ## F02 · Nội dung hướng dẫn tính năng & cấu hình
 
