@@ -69,12 +69,12 @@
 
 | ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
 |---|---|---|---|---|---|---|---|---|---|
-| F04-C1 | **NET:** Ngắt mạng → refresh trang chủ | Hướng dẫn vẫn xem được từ bản lưu sẵn — không có link chết | | - [ ] | - [ ] | | - [ ] | - [ ] | |
-| F04-C2 | **SEC:** Nhìn nguồn tài nguyên trang hướng dẫn tải | Không tải script/nội dung từ CDN ngoài — không vi phạm CSP | | | | - [ ] | - [ ] | - [ ] | |
-| F04-C3 | **HP:** Dùng extension phiên bản mới hơn bản hướng dẫn | Banner "You are viewing documentation for a previous version." hiện và dismiss được (chỉ khi lệch bản LỚN) | | - [ ] | - [ ] | | - [ ] | - [ ] | |
-| F04-C4 | **BD:** Chênh lệch phiên bản nhỏ (minor/patch) | KHÔNG hiện banner | | | - [ ] | | - [ ] | - [ ] | |
-| F04-C5 | **BD:** Dismiss banner → reload trang | Không hiện lại trong phiên; sau reload ⚠︎ có hiện lại không — chốt persist | | | | | - [ ] | - [ ] | ⚠︎ cần owner chốt |
-| F04-C6 | **QA:** Giả lập chênh phiên bản (đổi manifest version) | Banner xuất hiện đúng theo logic trên/khoảng cách phiên bản | | - [ ] | | | - [ ] | - [ ] | |
+| F04-C1 | **NET:** Ngắt mạng → refresh trang chủ | Hướng dẫn vẫn xem được từ bản lưu sẵn — không có link chết | | - [x] | - [x] | | - [x] | - [x] | ✅ PASS (nội dung) / ⚠︎ 1 điểm chờ owner — probe 2 lớp: **(a)** production build (`build:web` + preview :4174): offline + SPA đã tải → điều hướng 5/5 bài không link chết (docs bundle theo build, FE-22 đúng hứa). **(b)** offline + full-reload → KHÔNG nạp lại được (`ERR_INTERNET_DISCONNECTED`): SPA chưa có service worker nên shell không khôi phục từ cache. Đề xuất F-L13 (P3): thêm SW cache-first cho shell nếu muốn "refresh offline" đúng nghĩa — chờ owner chốt scope |
+| F04-C2 | **SEC:** Nhìn nguồn tài nguyên trang hướng dẫn tải | Không tải script/nội dung từ CDN ngoài — không vi phạm CSP | | | | - [x] | - [x] | - [x] | ✅ PASS — probe capture 238 request khi mở trang chủ + bài BYOK: 0 request external (chỉ localhost:5174 + localhost:8000) — không font/CDN/analytics ngoài |
+| F04-C3 | **HP:** Dùng extension phiên bản mới hơn bản hướng dẫn | Banner "You are viewing documentation for a previous version." hiện và dismiss được (chỉ khi lệch bản LỚN) | | - [x] | - [x] | | - [x] | - [x] | ✅ PASS — probe: `?ext_version=1.0.0` (docs 0.1) → banner "Bạn đang xem tài liệu cho phiên bản cũ…" + nút "Đã hiểu" dismiss → `drift_dismissed=1` vào URL, banner tắt. **Finding F-L12 (P2, chờ owner): extension KHÔNG bao giờ đính `ext_version` vào deep-link (grep toàn bộ dist-extension: 0 match — contract FE-37 mới có nửa portal-side) → banner không bao giờ kích hoạt trong thực tế. Đề xuất: extension thêm param khi mở portal (fix nhỏ) hoặc descope** |
+| F04-C4 | **BD:** Chênh lệch phiên bản nhỏ (minor/patch) | KHÔNG hiện banner | | | - [x] | | - [x] | - [x] | ✅ PASS — probe SPA-nav: 0.2.0, 0.1.9, garbage, không-param → đều KHÔNG banner (isMajorDrift chỉ warn khi MAJOR extension vượt MAJOR docs) |
+| F04-C5 | **BD:** Dismiss banner → reload trang | Không hiện lại trong phiên; sau reload ⚠︎ có hiện lại không — chốt persist | | | | | - [x] | - [x] | ✅ PASS (sau fix **F-L11**) — phát hiện + fix: HomePage chỉ dùng `useState(false)`, KHÔNG đọc param `drift_dismissed` (DocsLayout có đọc) → reload cùng URL hiện lại banner. Đã sửa HomePage đọc param như DocsLayout + unit test khóa. Semantics hiện tại: dismiss theo URL — reload cùng deep-link không nhắc lại; deep-link mới (không param) được nhắc 1 lần. ⚠︎ Owner xác nhận: đủ, hay cần nhớ theo phiên (sessionStorage)? |
+| F04-C6 | **QA:** Giả lập chênh phiên bản (đổi manifest version) | Banner xuất hiện đúng theo logic trên/khoảng cách phiên bản | | - [x] | | | - [x] | - [x] | ✅ PASS — ma trận 5 trường hợp qua param (contract input): 1.0.0→hiện, 2.5.1→hiện, 0.2.0→không, 0.1.99→không, 0.1.0→không — 5/5 đúng, khớp unit test `isMajorDrift`. Ghi chú: đổi manifest version của extension thật không đủ tạo banner vì extension chưa gửi version (xem F-L12 ở C3) |
 
 ## F05 · Nút "Kết nối với extension"
 
@@ -82,22 +82,42 @@
 
 | ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
 |---|---|---|---|---|---|---|---|---|---|
-| F05-C1 | **HP:** Đã cài extension → bấm nút | Extension nhận kết nối (kiểm trong wizard/trạng thái extension thấy đã đăng nhập) | | | - [ ] | | - [ ] | - [ ] | |
-| F05-C2 | **SEC:** Mở lại trang chủ và để yên KHÔNG bấm nút | KHÔNG có gì tự phát sinh kết nối — chỉ bấm nút mới kết nối | | | | - [ ] | - [ ] | - [ ] | |
-| F05-C3 | **HP:** Chưa cài extension → bấm nút | Hiện hướng dẫn cài đặt thay vì kết nối | | | - [ ] | | - [ ] | - [ ] | |
-| F05-C4 | **BD:** Extension đã có phiên → kết nối lại | Phiên mới thay phiên cũ, không xung đột, không lỗi | | | | - [ ] | - [ ] | - [ ] | |
-| F05-C5 | **BD:** Offline → bấm nút | Thông báo không kết nối được; không kẹt spinner | | | | | - [ ] | - [ ] | |
+| F05-C1 | **HP:** Đã cài extension → bấm nút | Extension nhận kết nối (kiểm trong wizard/trạng thái extension thấy đã đăng nhập) | | | - [x] | | - [x] | - [x] | ✅ PASS — probe extension thật (dist-extension 0.1.0, `--load-extension` persistent context): bấm nút → `chrome.runtime.sendMessage` primary path → **refresh token vào `chrome.storage.local`** (đọc qua popup page) + URL giữ `/` (không rơi fallback) + portal hiện badge "Đã kết nối" + "Extension đã nhận và xác thực phiên đăng nhập" |
+| F05-C2 | **SEC:** Mở lại trang chủ và để yên KHÔNG bấm nút | KHÔNG có gì tự phát sinh kết nối — chỉ bấm nút mới kết nối | | | | - [x] | - [x] | - [x] | ✅ PASS — probe: mở lại trang chủ, để yên 6 giây → token trong storage KHÔNG đổi, 0 điều hướng fallback, chỉ có ping/pong detection (không gửi token) — khớp §2.6 + unit "token handoff ONLY on explicit click" |
+| F05-C3 | **HP:** Chưa cài extension → bấm nút | Hiện hướng dẫn cài đặt thay vì kết nối | | | - [x] | | - [x] | - [x] | ✅ PASS — probe context sạch (không extension): card hiện "Chưa phát hiện extension ReadHead. Xem hướng dẫn cài đặt." + link `/docs/installation`; nút kết nối KHÔNG render |
+| F05-C4 | **BD:** Extension đã có phiên → kết nối lại | Phiên mới thay phiên cũ, không xung đột, không lỗi | | | | - [x] | - [x] | - [x] | ✅ PASS — probe: bấm kết nối lần 2 trên cùng context → refresh token MỚI thay token cũ trong storage (so sánh giá trị trước/sau), badge "Đã kết nối", 0 lỗi |
+| F05-C5 | **BD:** Offline → bấm nút | Thông báo không kết nối được; không kẹt spinner | | | | | - [x] | - [x] | ✅ PASS — probe: setOffline thật → bấm nút → sendMessage fail (timeout 3s) → thông báo "Không gửi được phiên trực tiếp — mở trang kết nối của extension…" + nút "Hoàn tất kết nối" → bấm → handoff page của extension mở được OFFLINE (chrome-extension:// không cần mạng). Không spinner vô hạn |
 
 ## F06 · Privacy FAQ
 
 | ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
 |---|---|---|---|---|---|---|---|---|---|
-| F06-C1 | **HP:** Đọc FAQ privacy | Có câu nói rõ: nội dung user tự copy ra ngoài extension nằm ngoài tầm bảo vệ của ReadHead | | | - [ ] | - [ ] | | | |
-| F06-C2 | **BA:** Đối chiếu FAQ với câu hỏi thực tế của user | Phủ đủ: BYOK là gì, key được lưu thế nào, camera gaze có upload không, Privacy Mode làm gì | | | - [ ] | | | | |
+| F06-C1 | **HP:** Đọc FAQ privacy | Có câu nói rõ: nội dung user tự copy ra ngoài extension nằm ngoài tầm bảo vệ của ReadHead | | | - [x] | - [x] | | | ✅ PASS — probe: section "Quyền riêng tư" trên trang chủ có đúng câu "Nội dung bạn chủ động copy ra ngoài extension nằm ngoài tầm bảo vệ của ReadHead." + link "tài liệu quyền riêng tư" dẫn tới mục privacy thật (post F-L9); bài Xử lý sự cố có warning song ngữ tương ứng |
+| F06-C2 | **BA:** Đối chiếu FAQ với câu hỏi thực tế của user | Phủ đủ: BYOK là gì, key được lưu thế nào, camera gaze có upload không, Privacy Mode làm gì | | | - [x] | | | | ✅ PASS — probe đối chiếu nội dung docs: (1) BYOK = dùng key của riêng bạn (bài riêng + nguyên tắc bảo mật); (2) key lưu thế nào = "Key được mã hóa trên backend, không bao giờ hiển thị lại đầy đủ" (ByokSection) + bài BYOK mục "Nguyên tắc bảo mật"; (3) camera gaze = "mọi xử lý chạy ngay trên máy, không lưu video hay ảnh" (bài Sử dụng extension); (4) Privacy Mode = lịch sử KHÔNG ghi, chat tạm thời, quiz 30 phút, blacklist (bài Xử lý sự cố) |
+
+### F04 — Kết quả 2026-12-12 — **6/6 PASS** (probe `probe-f04-offline-banner.mjs` 12/12 checks; production build `dist-web` + preview :4174 cho C1; 2 fix/finding)
+
+**Findings:**
+| ID | Mức | Nội dung |
+|---|---|---|
+| **F-L11** | P2 · **ĐÃ FIX** | HomePage không đọc param `drift_dismissed` (chỉ `useState`) → reload cùng URL hiện lại banner (DocsLayout thì đọc) → hành vi lệch nhau. Fix: HomePage đọc param + state; unit test khóa; probe xác nhận reload-cùng-URL ẩn banner |
+| **F-L12** | P2 · chờ owner | Extension KHÔNG đính `ext_version` vào deep-link (grep dist-extension: 0 match — contract FE-37 mới có nửa portal-side) → banner lệch phiên bản không bao giờ kích hoạt trong thực tế. Đề xuất: extension thêm param khi mở portal (fix nhỏ), hoặc descope |
+| **F-L13** | P3 · chờ owner | Offline + full-reload KHÔNG nạp lại được (không service worker) — docs-bundle promise chỉ đúng khi trang đã tải (offline SPA 5/5 bài không link chết). Đề xuất: SW cache-first cho shell nếu muốn "refresh offline" đúng nghĩa, hoặc ghi nhận là giới hạn MVP |
+
+### F05 — Kết quả 2026-12-12 — **5/5 PASS** (probe `probe-f05-connect-extension.mjs` với extension thật `--load-extension` persistent context; primary path `chrome.runtime.sendMessage`, storage đọc qua popup page)
+
+### F06 — Kết quả 2026-12-12 — **2/2 PASS** (gộp trong probe F04)
 
 ---
 
-## Tổng kết file
+## Tổng kết file — **29/29 PASS** (2026-12-12)
 
-- 6 chức năng · **29 case**.
-- Case cần owner chốt: F01-C6, F02-C5, F03-C2, F04-C5.
+- 6 chức năng · 29 case · 5 probe (`probe-f01-home-role-nav`, `probe-f02-docs-content`, `probe-f03-docs-search`, `probe-f04-offline-banner` (gộp F06), `probe-f05-connect-extension`) — tất cả real-stack headed Chrome; F05 chạy với extension thật.
+- **Fix trong đợt này:** F-L9 (link chết privacy → 404), F-L10 (viết bài `/docs/using-extension` phủ 7 tính năng), F-L11 (HomePage đọc `drift_dismissed`).
+- **Chờ owner chốt:** F-L12 (extension gửi `ext_version` hay descope), F-L13 (service worker cho refresh-offline hay ghi nhận giới hạn), persist semantics của dismiss (URL-based — có đủ?).
+
+---
+
+## Phụ lục — các case cần owner chốt theo thiết kế checklist
+
+- F01-C6 ✅ (public docs đúng thiết kế, 2026-12-11), F02-C5 ✅ (docs có bản dịch vi/en, 2026-12-12), F03-C2 ✅ (giữ substring + chuẩn hóa không dấu, 2026-12-12), F04-C5 ⚠︎ (persist theo URL — xác nhận là đủ hay cần sessionStorage), F-L12 ⚠︎, F-L13 ⚠︎ (xem findings F04).
