@@ -112,14 +112,14 @@
 
 | ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
 |---|---|---|---|---|---|---|---|---|---|
-| F06-C1 | **HP:** Mở `/dashboard`, nhìn cả 4 card | "Bài/tuần" (`articles_count`), "Tổng thời gian đọc" (format "4h 32m"), "Top domains" (top 5 + share bars), "Recent documents" — cả 4 có số liệu hợp lệ | - [ ] | | - [ ] | | - [ ] | - [ ] | |
-| F06-C2 | **SA:** Đọc thêm vài bài rồi so số trên card với danh sách History cùng kỳ (đếm tay) | Số trên card khớp dữ liệu thực tế của kỳ — không phải số derive sai từ danh sách phân trang | - [ ] | | | | - [ ] | | |
-| F06-C3 | **BD:** Dùng account mới 0 dữ liệu → mở `/dashboard` | 4 card ở zero-state gọn gàng — không hiện "NaN", không số rác | | | - [ ] | | - [ ] | - [ ] | |
-| F06-C4 | **BD:** Tạo dữ liệu thời gian đọc ở các mốc: 0s, 59s, đúng 3600s, trên 86400s → nhìn card thời gian đọc | Format đúng mọi mốc biên, trong đó 3600s hiển thị "1h 0m"; mốc lớn hơn 1 ngày hiển thị hợp lý | | | | | - [ ] | - [ ] | |
-| F06-C5 | **BD:** Account có ít hơn 5 domains; và 2 domains bằng điểm nhau → nhìn card Top domains | Hiển thị ít dòng hơn (không padding dòng rác); thứ tự 2 domain bằng điểm ổn định giữa các lần load | | | | | - [ ] | - [ ] | |
-| F06-C6 | **NET:** Ngắt mạng (hoặc BE lỗi) khi metric cards đang tải | Card lỗi hiển thị skeleton/error RIÊNG; các card khác vẫn bình thường — không trắng cả vùng | | | | | - [ ] | - [ ] | |
-| F06-C7 | **SYNC:** Đọc 1 bài trên extension máy A → mở `/dashboard` máy B | Sau khi trang tải lại dữ liệu, các card cập nhật số mới | - [ ] | | | | - [ ] | - [ ] | |
-| F06-C8 | **UI:** Bật filter từ/to trên dashboard → nhìn cả 4 card | ⚠︎ Cards có cập nhật theo range filter không? Spec im lặng — chốt + test | | | - [ ] | | - [ ] | | ⚠︎ cần owner chốt |
+| F06-C1 | **HP:** Mở `/dashboard`, nhìn cả 4 card | "Bài/tuần" (`articles_count`), "Tổng thời gian đọc" (format "4h 32m"), "Top domains" (top 5 + share bars), "Recent documents" — cả 4 có số liệu hợp lệ | - [x] | | - [x] | | - [x] | - [x] | ✅ probe-f06-f07-dashboard.mjs: 13 bài seeded → card "13", "26h 49m", top domains a/b/c.com, recent docs; 0 NaN. **FIX kèm theo (F06-C1 thật): BE `/reading/history/stats`, `/quiz/stats` ĐỀU yêu cầu `from`+`to` (thiếu → 422) → dashboard mới mở bị card lỗi; FE giờ gửi default 7 ngày UTC (khớp hint "7 ngày qua") cho cả stats + quiz + insights** |
+| F06-C2 | **SA:** Đọc thêm vài bài rồi so số trên card với danh sách History cùng kỳ (đếm tay) | Số trên card khớp dữ liệu thực tế của kỳ — không phải số derive sai từ danh sách phân trang | - [x] | | | | - [x] | | ✅ card "13" == psql count(visited_at >= now()-7d) = 13; card gọi endpoint stats riêng (query key riêng, không derive từ list 20/trang) |
+| F06-C3 | **BD:** Dùng account mới 0 dữ liệu → mở `/dashboard` | 4 card ở zero-state gọn gàng — không hiện "NaN", không số rác | | | - [x] | | - [x] | - [x] | ✅ account mới: "0 bài đọc / 0m / Chưa có dữ liệu domain / Chưa có tài liệu nào / Chưa có dữ liệu sử dụng AI", 0 NaN/undefined, 0 alert |
+| F06-C4 | **BD:** Tạo dữ liệu thời gian đọc ở các mốc: 0s, 59s, đúng 3600s, trên 86400s → nhìn card thời gian đọc | Format đúng mọi mốc biên, trong đó 3600s hiển thị "1h 0m"; mốc lớn hơn 1 ngày hiển thị hợp lý | | | | | - [x] | - [x] | ✅ card tổng 96.534s (gồm 0s, 59s, 3600s, 90.000s) → "26h 49m" (giờ không wrap ngày); recent docs "0m" + "25h 0m"; từng mốc có unit test formatDuration |
+| F06-C5 | **BD:** Account có ít hơn 5 domains; và 2 domains bằng điểm nhau → nhìn card Top domains | Hiển thị ít dòng hơn (không padding dòng rác); thứ tự 2 domain bằng điểm ổn định giữa các lần load | | | | | - [x] | - [x] | ✅ 5 domains seeded (a.com/b.com bằng visits) → đúng 5 dòng, order ["a.com","b.com",...] ổn định qua 2 lần load (FE sort tie-break alpha — `b.visits - a.visits \|\| localeCompare`) |
+| F06-C6 | **NET:** Ngắt mạng (hoặc BE lỗi) khi metric cards đang tải | Card lỗi hiển thị skeleton/error RIÊNG; các card khác vẫn bình thường — không trắng cả vùng | | | | | - [x] | - [x] | ✅ abort route `/quiz/stats` + reload → CHỈ card quiz "Không tải được số liệu." + nút "Thử lại"; card Bài đọc vẫn "13"/"26h 49m" (per-card query + error state riêng) |
+| F06-C7 | **SYNC:** Đọc 1 bài trên extension máy A → mở `/dashboard` máy B | Sau khi trang tải lại dữ liệu, các card cập nhật số mới | - [x] | | | | - [x] | - [x] | ✅ seed thêm 1 row (shape extension POST) → reload → card 13→14 |
+| F06-C8 | **UI:** Bật filter từ/to trên dashboard → nhìn cả 4 card | ⚠︎ Cards có cập nhật theo range filter không? Spec im lặng — chốt + test | | | - [x] | | - [x] | | ✅ owner chốt (2026-12-12): cards THEO date filter. Form "Kỳ thống kê" from/to → card refetch theo queryKey mới (30→10 ngày trước: "3 bài đọc / 5m" + hint "Trong kỳ đã chọn"); "Xóa kỳ" → về default 7 ngày (14) |
 
 ## F07 · Lịch sử duyệt web
 
@@ -127,18 +127,18 @@
 
 | ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
 |---|---|---|---|---|---|---|---|---|---|
-| F07-C1 | **HP:** Mở bảng History → chuyển vài trang | Bảng có cột `visited_at`, thời gian đọc (`reading_time_seconds`), `cached_summary`; phân trang chuẩn | | | - [ ] | | - [ ] | - [ ] | |
-| F07-C2 | **HP:** Đặt filter ngày from/to → nhìn giờ hiển thị trong row | Filter theo UTC nhưng giờ render theo giờ local user (vd `16:30Z` → 23:30 GMT+7 hôm sau) | | | | | - [ ] | - [ ] | |
-| F07-C3 | **HP:** Chọn đồng thời filter domain + gõ vào ô search | Kết quả thỏa CẢ 2 điều kiện (compose AND) | | | | | - [ ] | - [ ] | |
-| F07-C4 | **ER:** Chọn from > to trong filter ngày | Bị chặn client-side — hiện lỗi/hint trên form filter, danh sách không đổi | | | | | - [ ] | - [ ] | |
-| F07-C5 | **ER:** Nhảy tới trang số vượt quá tổng số trang | Empty state *"Nothing here yet"* + nút **Clear filters** xuất hiện khi filter đang bật | | | | | - [ ] | - [ ] | |
-| F07-C6 | **BD:** Gõ chuỗi SQL-like (`%' OR 1=1--`) vào ô search | Không crash — chỉ trả kết quả rỗng/không khớp như một chuỗi tìm kiếm bình thường | | | | - [ ] | - [ ] | - [ ] | |
-| F07-C7 | **BD:** Mở danh sách có URL rất dài / chứa unicode | URL hiển thị ellipsis + tooltip đầy đủ khi hover — không vỡ layout | | | | | - [ ] | - [ ] | |
-| F07-C8 | **BD:** Đổi múi giờ máy sang GMT+14 / vùng DST chuyển ngày → xem history | Không mất row, không duplicate row — số row đúng với dữ liệu | | | | | - [ ] | - [ ] | QA chọn múi giờ lạ |
-| F07-C9 | **BD:** Account có 1000+ rows → lướt qua các trang | Phân trang mượt — trang không đơ, không render hết DOM | | | | | - [ ] | - [ ] | |
-| F07-C10 | **SYNC:** Đọc vài bài trên extension máy A → mở History trên dashboard máy B | Record mới hiển thị đủ (trừ record mid-POST mất đã chấp nhận — file 10) | - [ ] | | - [ ] | | - [ ] | - [ ] | |
-| F07-C11 | **UI:** Tìm row có `cached_summary` rất dài → nhìn bảng | ⚠︎ Summary có được truncate + expand không? Spec im lặng — chốt + test | | | - [ ] | | - [ ] | | ⚠︎ cần owner chốt |
-| F07-C12 | **SEC:** Click vào row history và click vào domain trong row | Click row và click link hành xử tách bạch — không bị điều hướng đến trang ngoài ý muốn | | | | | - [ ] | - [ ] | |
+| F07-C1 | **HP:** Mở bảng History → chuyển vài trang | Bảng có cột `visited_at`, thời gian đọc (`reading_time_seconds`), `cached_summary`; phân trang chuẩn | | | - [x] | | - [x] | - [x] | ✅ row có title-link + time + "Ns đọc" + summary; nav "Trang 1/1" → sau C9 "Trang 1/52", "Trang sau" chuyển trang đúng |
+| F07-C2 | **HP:** Đặt filter ngày from/to → nhìn giờ hiển thị trong row | Filter theo UTC nhưng giờ render theo giờ local user (vd `16:30Z` → 23:30 GMT+7 hôm sau) | | | | | - [x] | - [x] | ✅ filter from=to=2026-12-07 (UTC) → row c1 16:30Z render "11:30:00 PM 12/7" = 23:30 GMT+7 (Chromium en-US toLocaleString 12h; capture response 200 from/to đúng tham số) |
+| F07-C3 | **HP:** Chọn đồng thời filter domain + gõ vào ô search | Kết quả thỏa CẢ 2 điều kiện (compose AND) | | | | | - [x] | - [x] | ✅ search "Bài biên" + domain a.com → đúng 4 rows (loại "Bài a5" và mọi b.com), BE-28 server-side AND |
+| F07-C4 | **ER:** Chọn from > to trong filter ngày | Bị chặn client-side — hiện lỗi/hint trên form filter, danh sách không đổi | | | | | - [x] | - [x] | ✅ alert "Khoảng ngày không hợp lệ: "Từ" phải trước "Đến"." + 0 request API (route counter) + danh sách GIỮ NGUYÊN (17 rows). **FIX FE: trước đây `rangeInvalid` render skeleton thay list — giờ keepPreviousData giữ list + alert** |
+| F07-C5 | **ER:** Nhảy tới trang số vượt quá tổng số trang | Empty state *"Nothing here yet"* + nút **Clear filters** xuất hiện khi filter đang bật | | | | | - [x] | - [x] | ✅ API page=99 → `{items: [], total_pages: 0}`; UI filter không khớp → EmptyState "Chưa có mục nào khớp bộ lọc." + nút "Xóa bộ lọc" |
+| F07-C6 | **BD:** Gõ chuỗi SQL-like (`%' OR 1=1--`) vào ô search | Không crash — chỉ trả kết quả rỗng/không khớp như một chuỗi tìm kiếm bình thường | | | | - [x] | - [x] | - [x] | ✅ 0 khớp, 0 pageerror, không lộ data (parameterized `icontains` BE) |
+| F07-C7 | **BD:** Mở danh sách có URL rất dài / chứa unicode | URL hiển thị ellipsis + tooltip đầy đủ khi hover — không vỡ layout | | | | | - [x] | - [x] | ✅ URL 461 ký tự: `title` attr đủ URL, class truncate, scrollWidth <= innerWidth (không vỡ layout); title unicode 🎉 ✓ tiếng Việt render đúng |
+| F07-C8 | **BD:** Đổi múi giờ máy sang GMT+14 / vùng DST chuyển ngày → xem history | Không mất row, không duplicate row — số row đúng với dữ liệu | | | | | - [x] | - [x] | ✅ context `Pacific/Kiritimati` (GMT+14): 20 row/trang, tổng 52 trang khớp GMT+7 — không mất/không dup |
+| F07-C9 | **BD:** Account có 1000+ rows → lướt qua các trang | Phân trang mượt — trang không đơ, không render hết DOM | | | | | - [x] | - [x] | ✅ seed 1.005 rows (tổng 1.022 → 52 trang × 20): "Trang sau" 1→2→3, mỗi lần ~1,5s, 0 pageerror, trang không đơ |
+| F07-C10 | **SYNC:** Đọc vài bài trên extension máy A → mở History trên dashboard máy B | Record mới hiển thị đủ (trừ record mid-POST mất đã chấp nhận — file 10) | - [x] | | - [x] | | - [x] | - [x] | ✅ seed record mới (máy A) → context thứ 2 (máy B) login → dashboard hiện record đó |
+| F07-C11 | **UI:** Tìm row có `cached_summary` rất dài → nhìn bảng | ⚠︎ Summary có được truncate + expand không? Spec im lặng — chốt + test | | | - [x] | | - [x] | | ✅ owner chốt (2026-12-12): summary truncate + expand. Summary 386 ký tự → `line-clamp-2` + "Xem thêm" (`data-rh-summary-expand`) → mở rộng + "Thu gọn" → clamp lại |
+| F07-C12 | **SEC:** Click vào row history và click vào domain trong row | Click row và click link hành xử tách bạch — không bị điều hướng đến trang ngoài ý muốn | | | | | - [x] | - [x] | ✅ click hostname (text thuần) → ở lại /dashboard; click title-link → mở tab MỚI (target=_blank), tab chính giữ dashboard |
 
 ## F08 · Biểu đồ AI Usage
 
