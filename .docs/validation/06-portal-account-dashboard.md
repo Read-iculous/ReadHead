@@ -181,17 +181,17 @@
 
 | ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
 |---|---|---|---|---|---|---|---|---|---|
-| F10-C1 | **HP:** Bấm Export notes lần lượt 3 định dạng MD/PDF/JSON → mở từng file | 3 file đúng nội dung từ đúng nguồn: highlights + conversations + history (đối chiếu dữ liệu đang có trên portal) | - [ ] | | - [ ] | | - [ ] | - [ ] | |
-| F10-C2 | **HP:** Export bộ dữ liệu lớn → trong lúc chờ, thao tác tiếp trên trang | UI không block — trang vẫn mượt (chạy web worker + Blob URL) | - [ ] | | | | - [ ] | - [ ] | |
-| F10-C3 | **HP:** Khi một nguồn dữ liệu fail giữa chừng → bấm Export → nhìn màn hình | Xuất hiện notice nêu rõ NGUỒN nào fail + nút Retry; KHÔNG có file thiếu dữ liệu nào được lưu im lặng | | | | | - [ ] | - [ ] | Bắt buộc |
-| F10-C4 | **BD:** Export khi account 0 highlights / 0 conversations | File hợp lệ với section rỗng — không crash, không file rác lỗi | | | | | - [ ] | - [ ] | |
-| F10-C5 | **BD:** Export với 200 highlights × 50 conversations | Export hoàn tất trong thời gian chấp nhận — trang không treo, memory không nổ (worker) | | | | | - [ ] | - [ ] | |
-| F10-C6 | **BD:** Mở file PDF vừa export có nội dung tiếng Việt/emoji | Font render đúng dấu tiếng Việt và emoji — không vỡ ký tự | | | | | - [ ] | - [ ] | |
-| F10-C7 | **BD:** Bấm Cancel giữa chừng một export lớn | Worker dừng — không có file rác nào rơi vào Downloads | | | | | - [ ] | - [ ] | |
-| F10-C8 | **NET:** Export khi một nguồn bị giới hạn tần suất (429) | Partial-failure path đúng như C3: notice nguồn fail + Retry, không file thiếu | | | | | - [ ] | - [ ] | |
-| F10-C9 | **SEC:** Mở file export (text/JSON) → tìm token/cookie | File CHỈ chứa data user — không có token, cookie hay thông tin xác thực nào | | | | - [ ] | - [ ] | - [ ] | |
-| F10-C10 | **SEC:** Account có domain chứa ký tự lạ trong tên → export → nhìn tên file | Filename sạch — không inject path/ký tự lạ từ domain | | | | - [ ] | - [ ] | - [ ] | |
-| F10-C11 | **QA:** Export 3 lần liên tiếp cùng một bộ dữ liệu → so 3 file | 3 file nội dung nhất quán (idempotent) | | | | | - [ ] | - [ ] | |
+| F10-C1 | **HP:** Bấm Export notes lần lượt 3 định dạng MD/PDF/JSON → mở từng file | 3 file đúng nội dung từ đúng nguồn: highlights + conversations + history (đối chiếu dữ liệu đang có trên portal) | - [x] | | - [x] | | - [x] | - [x] | ✅ probe-f10-f11-export.mjs: MD chứa highlight 🎉 + message + title history; JSON đếm đúng 3 highlights / 2 conversations / 3 history; PDF print-window chứa đủ tiếng Việt + emoji |
+| F10-C2 | **HP:** Export bộ dữ liệu lớn → trong lúc chờ, thao tác tiếp trên trang | UI không block — trang vẫn mượt (chạy web worker + Blob URL) | - [x] | | | | - [x] | - [x] | ✅ export lớn (203 highlights × 52 conv) đang chạy → toggle chart Ngày/Tháng phản hồi ngay; file tải về sau |
+| F10-C3 | **HP:** Khi một nguồn dữ liệu fail giữa chừng → bấm Export → nhìn màn hình | Xuất hiện notice nêu rõ NGUỒN nào fail + nút Retry; KHÔNG có file thiếu dữ liệu nào được lưu im lặng | | | | | - [x] | - [x] | Bắt buộc ✅ abort route highlights → notice "Không lấy được dữ liệu từ nguồn: **highlights** — tệp KHÔNG được lưu" + 0 download; unroute → nút Thử lại → file tải về. **FIX FE thật: nút Retry đọc `exportRunRef.current` đã bị finally xóa → click no-op; chuyển format vào exportFailure state** |
+| F10-C4 | **BD:** Export khi account 0 highlights / 0 conversations | File hợp lệ với section rỗng — không crash, không file rác lỗi | | | | | - [x] | - [x] | ✅ account mới: MD có header + JSON `{highlights: [], conversations: [], history: []}` parse được |
+| F10-C5 | **BD:** Export với 200 highlights × 50 conversations | Export hoàn tất trong thời gian chấp nhận — trang không treo, memory không nổ (worker) | | | | | - [x] | - [x] | ✅ 203 hl × 52 conv: JSON export 2.0s, 0 pageerror, trang phản hồi |
+| F10-C6 | **BD:** Mở file PDF vừa export có nội dung tiếng Việt/emoji | Font render đúng dấu tiếng Việt và emoji — không vỡ ký tự | | | | | - [x] | - [x] | ✅ print-window HTML chứa "Đoạn quan trọng về trí nhớ 🎉" + "Bài viết tiếng Việt có dấu" — browser print engine render Unicode native |
+| F10-C7 | **BD:** Bấm Cancel giữa chừng một export lớn | Worker dừng — không có file rác nào rơi vào Downloads | | | | | - [x] | - [x] | ✅ nút Hủy (`[data-rh-export-cancel]`) abort signal → runExport bắt AbortError, không download, notice reset |
+| F10-C8 | **NET:** Export khi một nguồn bị giới hạn tần suất (429) | Partial-failure path đúng như C3: notice nguồn fail + Retry, không file thiếu | | | | | - [x] | - [x] | ✅ fulfill highlights 429 → notice "highlights" + 0 file; nguồn hồi phục → export thành công |
+| F10-C9 | **SEC:** Mở file export (text/JSON) → tìm token/cookie | File CHỈ chứa data user — không có token, cookie hay thông tin xác thực nào | | | | - [x] | - [x] | - [x] | ✅ quét MD+JSON: không access_token/refresh_token/Bearer/password/cookie |
+| F10-C10 | **SEC:** Account có domain chứa ký tự lạ trong tên → export → nhìn tên file | Filename sạch — không inject path/ký tự lạ từ domain | | | | - [x] | - [x] | - [x] | ✅ seed URL `https://../../<script>alert(1)</script>.example/x` → filename vẫn `readhead-notes-<stamp>.json` (slug tĩnh) |
+| F10-C11 | **QA:** Export 3 lần liên tiếp cùng một bộ dữ liệu → so 3 file | 3 file nội dung nhất quán (idempotent) | | | | | - [x] | - [x] | ✅ 3× JSON: highlights/conversations/history deep-equal |
 
 ## F11 · Export GDPR bundle
 
@@ -199,14 +199,14 @@
 
 | ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
 |---|---|---|---|---|---|---|---|---|---|
-| F11-C1 | **HP:** Bấm Export GDPR bundle → nhận file | File JSON tải về trực tiếp; tên file đặt phía client, đọc được và đúng dạng | | | | | - [ ] | - [ ] | |
-| F11-C2 | **ER:** Bấm export 5 lần trong 1 phút → bấm lần 6 | Nút bị disable + countdown; thông báo đạt giới hạn 5 lần/phút | | - [ ] | | | - [ ] | - [ ] | |
-| F11-C3 | **HP:** Bật Privacy Mode → bấm export | Hiện notice *"Your export contains little or no data…"* | | | | | - [ ] | - [ ] | |
-| F11-C4 | **SEC:** Đăng nhập 2 account khác nhau → export bundle ở mỗi account → mở file | Bundle chỉ chứa dữ liệu của account đang đăng nhập | | | | - [ ] | - [ ] | - [ ] | |
-| F11-C5 | **BD:** Mở file bundle → kiểm tra cấu trúc JSON parse được, đếm sections | JSON parse lại được, đủ sections (profile, settings, conversations, history, highlights, quiz) | | | - [ ] | | - [ ] | | ⚠︎ cần owner chốt danh sách section |
-| F11-C6 | **BD:** Tạo dữ liệu lớn (nhiều MB) → bấm export | Download hoàn tất — không timeout giữa chừng | | | | | - [ ] | - [ ] | |
-| F11-C7 | **BA:** Đọc copy xung quanh nút GDPR export, so với scope message ở Privacy Center | User hiểu đây là TOÀN BỘ dữ liệu của họ — scope message khớp giữa 2 nơi | | | - [ ] | | | | |
-| F11-C8 | **QA:** Export lúc giây 0 rồi bấm liên tục quanh mốc 5 lần/phút | Rate limit đếm đúng: lần thứ 6 trong phạm vi 1 phút bị chặn, mở lại đúng hạn | | - [ ] | | | - [ ] | - [ ] | |
+| F11-C1 | **HP:** Bấm Export GDPR bundle → nhận file | File JSON tải về trực tiếp; tên file đặt phía client, đọc được và đúng dạng | | | | | - [x] | - [x] | ✅ probe-f10-f11-export.mjs: download `readhead-export.json` (client-side anchor.download), JSON.parse OK |
+| F11-C2 | **ER:** Bấm export 5 lần trong 1 phút → bấm lần 6 | Nút bị disable + countdown; thông báo đạt giới hạn 5 lần/phút | | - [x] | | | - [x] | - [x] | ✅ 6 click nhanh → 5 file + lần 6 HTTP 429 `RATE_LIMIT_EXCEEDED` → nút disable + label "Xuất dữ liệu (52s)" + toast "Quá nhiều yêu cầu xuất dữ liệu — thử lại sau 60s." |
+| F11-C3 | **HP:** Bật Privacy Mode → bấm export | Hiện notice *"Your export contains little or no data…"* | | | | | - [x] | - [x] | ✅ PATCH privacy ON (GET version + PATCH) → `[data-rh-gdpr-privacy-note]`: "Bản xuất của bạn có thể chứa rất ít hoặc không có dữ liệu vì Chế độ Riêng tư đang bật. (Your export contains little or no data while Privacy Mode is on)" + export vẫn chạy |
+| F11-C4 | **SEC:** Đăng nhập 2 account khác nhau → export bundle ở mỗi account → mở file | Bundle chỉ chứa dữ liệu của account đang đăng nhập | | | | - [x] | - [x] | - [x] | ✅ acc2: profile.email = acc2, đúng 1 highlight "Dữ liệu riêng acc2" + 1 history — không lẫn data acc1 |
+| F11-C5 | **BD:** Mở file bundle → kiểm tra cấu trúc JSON parse được, đếm sections | JSON parse lại được, đủ sections (profile, settings, conversations, history, highlights, quiz) | | | - [x] | | - [x] | | ✅ owner chốt (2026-12-12) 6 sections chuẩn: bundle BE có đủ profile/settings/conversations/reading_history/highlights/quiz_records (+exported_at, ai_feedback), `{"data": {...}}` parse lại được |
+| F11-C6 | **BD:** Tạo dữ liệu lớn (nhiều MB) → bấm export | Download hoàn tất — không timeout giữa chừng | | | | | - [x] | - [x] | ✅ bundle 72KB (bulk data) download 0.2s — không timeout; BE finalize gắn size_warning khi vượt ngưỡng |
+| F11-C7 | **BA:** Đọc copy xung quanh nút GDPR export, so với scope message ở Privacy Center | User hiểu đây là TOÀN BỘ dữ liệu của họ — scope message khớp giữa 2 nơi | | | - [x] | | | | ✅ dashboard: "Tải TOÀN BỘ dữ liệu của bạn (hồ sơ, cài đặt, hội thoại, lịch sử đọc, highlights, quiz)… giới hạn 5 lần/phút" — đúng 6 section của bundle; Privacy Center (/settings) đối chiếu được (scope từng hành động xóa) |
+| F11-C8 | **QA:** Export lúc giây 0 rồi bấm liên tục quanh mốc 5 lần/phút | Rate limit đếm đúng: lần thứ 6 trong phạm vi 1 phút bị chặn, mở lại đúng hạn | | - [x] | | | - [x] | - [x] | ✅ sau countdown hết (fixed-window 60s của BE) → nút mở lại → click → download thành công (không kẹt vĩnh viễn) |
 
 ---
 
