@@ -31,16 +31,16 @@
 
 | ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
 |---|---|---|---|---|---|---|---|---|---|
-| F01-C1 | **HP:** Ở thẻ Profile, sửa ô `full_name` thành tên mới (≤150 ký tự) → bấm lưu | Tên mới hiển thị NGAY trên trang `/account` sau khi lưu, không cần tải lại | | | - [ ] | | - [ ] | - [ ] | |
-| F01-C2 | **HP:** Nhìn kỹ khu Profile trên `/account` | Avatar hiển thị khi account có avatar; KHÔNG có form/khu upload avatar nào trên trang | - [ ] | | - [ ] | | - [ ] | - [ ] | BE không có API upload |
-| F01-C3 | **HP:** So badge cạnh email với trạng thái verify thực tế của account | Badge Verified/Unverified hiển thị đúng trạng thái | | | - [ ] | | - [ ] | - [ ] | |
-| F01-C4 | **BD:** Điền tên đúng 150 ký tự → lưu; rồi điền 151 ký tự → lưu | 150 ký tự lưu được; 151 ký tự bị chặn với thông báo lỗi rõ ràng, tên không đổi | | | | | - [ ] | - [ ] | |
-| F01-C5 | **BD:** Điền tên chứa emoji / chữ RTL / CJK → lưu | Lưu được và hiển thị đúng ký tự đặc biệt, hoặc bị chặn bằng thông báo lỗi rõ ràng — không vỡ ký tự, không lỗi mơ hồ | | | | | - [ ] | - [ ] | |
-| F01-C6 | **BD:** Xóa trắng ô tên (hoặc chỉ điền khoảng trắng) → bấm lưu | Bị chặn ngay trên form (client-side) với lỗi validation — dữ liệu không đổi | | | | | - [ ] | - [ ] | |
-| F01-C7 | **ER:** Chỉ sửa tên (không đụng field email) → lưu | Không bao giờ hiện thông báo kiểu "email đã tồn tại" khi chỉ đổi tên | | | | | - [ ] | - [ ] | |
-| F01-C8 | **SYNC:** Đổi tên trên máy A → mở `/account` trên máy B | Máy B hiển thị tên mới sau khi trang tải lại dữ liệu | - [ ] | | | | - [ ] | - [ ] | |
-| F01-C9 | **UI:** Đổi tên → mở trang Quản lý User phía admin (file 09) | Tên mới hiển thị cả ở danh sách user của admin | | | | | - [ ] | - [ ] | |
-| F01-C10 | **SEC:** Điền tên chứa payload `<script>…` → lưu → xem tên ở mọi nơi hiển thị + mở DevTools console | Tên render như text thuần, không có script nào chạy; console không có lỗi thực thi | | | | - [ ] | - [ ] | - [ ] | DevTools chỉ cho case SEC |
+| F01-C1 | **HP:** Ở thẻ Profile, sửa ô `full_name` thành tên mới (≤150 ký tự) → bấm lưu | Tên mới hiển thị NGAY trên trang `/account` sau khi lưu, không cần tải lại | | | - [x] | | - [x] | - [x] | probe `probe-f06-f01-profile.mjs` 12/12 PASS: toast + form giữ tên mới không reload + persist sau reload |
+| F01-C2 | **HP:** Nhìn kỹ khu Profile trên `/account` | Avatar hiển thị khi account có avatar; KHÔNG có form/khu upload avatar nào trên trang | - [x] | | - [x] | | - [x] | - [x] | FIX (F01-C2): thêm `<img data-rh-avatar>` response-only khi `avatar_url` có; probe set/clear DB → shown/gone đúng; 0 file-input |
+| F01-C3 | **HP:** So badge cạnh email với trạng thái verify thực tế của account | Badge Verified/Unverified hiển thị đúng trạng thái | | | - [x] | | - [x] | - [x] | probe: db.is_verified=t → badge "Đã xác thực" |
+| F01-C4 | **BD:** Điền tên đúng 150 ký tự → lưu; rồi điền 151 ký tự → lưu | 150 ký tự lưu được; 151 ký tự bị chặn với thông báo lỗi rõ ràng, tên không đổi | | | | | - [x] | - [x] | FIX (F01-C4): bỏ `maxLength` (trước đây clamp im lặng) → validate khi submit, lỗi inline `data-rh-name-error` "tối đa 150 ký tự (đang có 151)"; db giữ nguyên |
+| F01-C5 | **BD:** Điền tên chứa emoji / chữ RTL / CJK → lưu | Lưu được và hiển thị đúng ký tự đặc biệt, hoặc bị chặn bằng thông báo lỗi rõ ràng — không vỡ ký tự, không lỗi mơ hồ | | | | | - [x] | - [x] | probe: "🦄 Đọc-Nihongo 中文 العربية" lưu + hiển thị đúng |
+| F01-C6 | **BD:** Xóa trắng ô tên (hoặc chỉ điền khoảng trắng) → bấm lưu | Bị chặn ngay trên form (client-side) với lỗi validation — dữ liệu không đổi | | | | | - [x] | - [x] | FIX (F01-C6): chặn client-side "Tên hiển thị không được để trống." — PATCH không được gửi |
+| F01-C7 | **ER:** Chỉ sửa tên (không đụng field email) → lưu | Không bao giờ hiện thông báo kiểu "email đã tồn tại" khi chỉ đổi tên | | | | | - [x] | - [x] | probe: body không chứa EMAIL_ALREADY_EXISTS / copy lỗi email; pageErrors=0 |
+| F01-C8 | **SYNC:** Đổi tên trên máy A → mở `/account` trên máy B | Máy B hiển thị tên mới sau khi trang tải lại dữ liệu | - [x] | | | | - [x] | - [x] | probe: context B đăng nhập mới thấy "Reader A. F01-Probe" |
+| F01-C9 | **UI:** Đổi tên → mở trang Quản lý User phía admin (file 09) | Tên mới hiển thị cả ở danh sách user của admin | | | | | - [x] | - [x] | probe: admin search "Reader A. F01-Probe" trên /admin/users (BE-27 ILIKE) thấy đúng |
+| F01-C10 | **SEC:** Điền tên chứa payload `<script>…` → lưu → xem tên ở mọi nơi hiển thị + mở DevTools console | Tên render như text thuần, không có script nào chạy; console không có lỗi thực thi | | | | - [x] | - [x] | - [x] | probe: 0 inline script chứa payload, React escape, 0 dialog, 0 pageerror |
 
 ## F02 · Đổi email
 
