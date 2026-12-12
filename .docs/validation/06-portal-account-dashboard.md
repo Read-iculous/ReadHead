@@ -212,7 +212,12 @@
 
 ## Tổng kết file
 
-- 11 chức năng · **102 case**.
-- Case cần owner chốt: F02-C11, F03-C4, F04-C3, F05-C7, F06-C8, F07-C11, F11-C5.
+- 11 chức năng · **102 case** — **hoàn tất 102/102 PASS** trên real stack (Chromium headed + BE :8000 + portal :5174 + PostgreSQL/Redis docker).
+- Owner đã chốt (2026-12-12): F02-C11 (copy trung tính ngắn), F03-C4 (same-password + cảnh báo inline), F04-C3 (refetch badge khi focus), F05-C7 (admin không tự xóa chính mình), F06-C8 (metric cards theo date filter), F07-C11 (summary truncate + expand), F11-C5 (6 sections chuẩn: profile, settings, conversations, history, highlights, quiz).
 - Điểm rủi ro validate cao nhất: F02 (email grace 2-link), F07 (timezone), F10 (partial-failure), F05 (destructive flow).
 - Mọi case đều thực hiện được bằng thao tác trên trang `/account` / `/dashboard`; không case nào yêu cầu gọi API trực tiếp hay inspect network.
+- Probes: `probe-f01-profile.mjs` … `probe-f06-f07-dashboard.mjs` (20/20), `probe-f08-f09.mjs` (14/14), `probe-f10-f11-export.mjs` (18/18).
+- Fixes phát hiện + xử lý trong quá trình validate:
+  - **FE**: BE `/reading/history/stats` + `/quiz/stats` bắt buộc from&to → dashboard gửi default 7 ngày UTC (F06-C1); from>to giữ list thay vì flash skeleton (F07-C4); `quiz_trend` mapping improving/declining/stable (F09-C7); usage chart gửi window tường minh (day 30 ngày / month 12 tháng) vì BE default chỉ hôm nay (F08-C1); nút Retry export no-op do ref bị finally xóa (F10-C3).
+  - **BE**: `DELETE /admin/users/{id}` trên chính mình → 403 `ADMIN_DELETE_FORBIDDEN` (F05-C7).
+  - **BE dev config**: `.env` `API_REQUESTS_PER_MINUTE` 12 → 120 (docs default) — giá trị 12 làm mọi flow nhiều request (dashboard + export) 429 liên tục.
