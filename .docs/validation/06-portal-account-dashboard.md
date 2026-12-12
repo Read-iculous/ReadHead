@@ -146,16 +146,16 @@
 
 | ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
 |---|---|---|---|---|---|---|---|---|---|
-| F08-C1 | **HP:** Dùng AI vài lần ở nhiều provider → mở biểu đồ AI Usage, bấm toggle day/month | Chart group theo ngày × provider, stacked Gemini/OpenAI/Claude, cột = tổng `input_tokens + output_tokens`; toggle day↔month đổi dữ liệu đúng | - [ ] | | - [ ] | | - [ ] | - [ ] | |
-| F08-C2 | **HP:** Account chưa dùng AI → mở biểu đồ | Hiển thị empty state "No usage data" | | | - [ ] | | - [ ] | - [ ] | |
-| F08-C3 | **HP:** Dùng provider không trả usage metadata → nhìn chart | Giá trị null hiển thị đúng (trống/không có cột) — KHÔNG hiện số ước tính bịa | | | | | - [ ] | - [ ] | |
-| F08-C4 | **HP:** Bật Privacy Mode → dùng AI → mở chart | Usage tổng hợp vẫn ghi nhận (không gắn nội dung) — chart có data mới | | | - [ ] | - [ ] | - [ ] | - [ ] | |
-| F08-C5 | **BD:** Dùng nhiều model cùng provider trong 1 ngày → nhìn cột ngày đó | Stack đúng theo provider, không nhân đôi cột | | | | | - [ ] | - [ ] | |
-| F08-C6 | **BD:** Dùng tới tổng 10M+ tokens → nhìn label/legend | Số format đọc được (K/M) | | | | | - [ ] | - [ ] | |
-| F08-C7 | **BD:** Xem chart tháng 31 ngày; tháng có ngày thiếu data | Chart xử lý gap mượt — không lỗi render, không bịa ngày ảo | | | | | - [ ] | - [ ] | |
-| F08-C8 | **BD:** Bấm toggle day→month→day liên tục thật nhanh | Không flicker lỗi — dữ liệu luôn đúng theo tab đang chọn | | | | | - [ ] | - [ ] | |
-| F08-C9 | **SEC:** Đăng nhập 2 account khác nhau → so biểu đồ usage của mỗi account | Mỗi account chỉ thấy usage của chính mình | | | | - [ ] | - [ ] | - [ ] | |
-| F08-C10 | **QA:** Dùng đúng N lần AI với lượng tokens biết trước → so tổng trên chart | Tổng chart khớp 1:1 tổng thực tế đã dùng — không lệch do derive sai | | | | | - [ ] | - [ ] | |
+| F08-C1 | **HP:** Dùng AI vài lần ở nhiều provider → mở biểu đồ AI Usage, bấm toggle day/month | Chart group theo ngày × provider, stacked Gemini/OpenAI/Claude, cột = tổng `input_tokens + output_tokens`; toggle day↔month đổi dữ liệu đúng | - [x] | | - [x] | | - [x] | - [x] | ✅ probe-f08-f09.mjs: day view 3 bucket × 5 segment stacked; toggle "Tháng" → 1 bucket 2026-12 × 4 segment; toggle lại → 5 segment. **FIX FE thật: BE default `period=day` = CHỈ hôm nay (month = tháng hiện tại) → chart ngày 1 bar, toggle vô nghĩa; FE giờ gửi window tường minh (day = 30 ngày, month = 12 tháng — BE ceiling 366 ngày)** |
+| F08-C2 | **HP:** Account chưa dùng AI → mở biểu đồ | Hiển thị empty state "No usage data" | | | - [x] | | - [x] | - [x] | ✅ account 2 chưa seed → "Chưa có dữ liệu sử dụng AI (No usage data)." |
+| F08-C3 | **HP:** Dùng provider không trả usage metadata → nhìn chart | Giá trị null hiển thị đúng (trống/không có cột) — KHÔNG hiện số ước tính bịa | | | | | - [x] | - [x] | ✅ row openai d1 với 0/0 token (cột NOT NULL — BE ghi 0 khi không có metadata): không sinh segment, không bịa số (day rects = 5 đúng bằng segment != 0), 0 NaN |
+| F08-C4 | **HP:** Bật Privacy Mode → dùng AI → mở chart | Usage tổng hợp vẫn ghi nhận (không gắn nội dung) — chart có data mới | | | - [x] | - [x] | - [x] | - [x] | ✅ PATCH privacy ON (qua GET version + PATCH — endpoint yêu cầu optimistic concurrency) → chart vẫn 5 segment + legend; usage là counter thuần không gắn nội dung |
+| F08-C5 | **BD:** Dùng nhiều model cùng provider trong 1 ngày → nhìn cột ngày đó | Stack đúng theo provider, không nhân đôi cột | | | | | - [x] | - [x] | ✅ 2 model openai cùng hôm nay (gpt-4o + gpt-4o-mini) → 1 segment OpenAI/today, tổng nhóm đúng (envelope 2 row, FE group 1 segment) |
+| F08-C6 | **BD:** Dùng tới tổng 10M+ tokens → nhìn label/legend | Số format đọc được (K/M) | | | | | - [x] | - [x] | ✅ bucket 12.5M tokens (d3) → trục Y hiển thị nhãn "M" (formatTokens unit-tested: 950→"950", 12.5K→"12.5K", 10.4M→"10.4M") |
+| F08-C7 | **BD:** Xem chart tháng 31 ngày; tháng có ngày thiếu data | Chart xử lý gap mượt — không lỗi render, không bịa ngày ảo | | | | | - [x] | - [x] | ✅ seed 3 ngày trong tháng: month view 1 tick (không bịa 31), day view 3 tick (không bịa 7/30); ngày thiếu data không tạo bucket |
+| F08-C8 | **BD:** Bấm toggle day→month→day liên tục thật nhanh | Không flicker lỗi — dữ liệu luôn đúng theo tab đang chọn | | | | | - [x] | - [x] | ✅ 4 lần toggle liên tục (150ms) → 5 segment đúng, 0 pageerror |
+| F08-C9 | **SEC:** Đăng nhập 2 account khác nhau → so biểu đồ usage của mỗi account | Mỗi account chỉ thấy usage của chính mình | | | | - [x] | - [x] | - [x] | ✅ acc2 (seed 5K gemini): 1 bar + envelope `[[google,5000]]` — không lẫn row acc1 (14.79M) |
+| F08-C10 | **QA:** Dùng đúng N lần AI với lượng tokens biết trước → so tổng trên chart | Tổng chart khớp 1:1 tổng thực tế đã dùng — không lệch do derive sai | | | | | - [x] | - [x] | ✅ seed 14.790.000 tokens (7 row) → API window 30 ngày sum = 14.790.000 exactly; FE group (unit-tested) cộng input+output |
 
 ## F09 · Domain Insights card
 
@@ -163,17 +163,17 @@
 
 | ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
 |---|---|---|---|---|---|---|---|---|---|
-| F09-C1 | **HP:** Mở Domain Insights card sau khi đọc nhiều domain | Chỉ hiện domain có `difficulty_signal != "none"`; mỗi dòng: difficulty label, `avg_quiz_score` + `quiz_trend`, `assist_request_rate` | | | - [ ] | | - [ ] | - [ ] | |
-| F09-C2 | **HP:** Nhìn đáy card | Disclaimer bắt buộc hiển thị: *"Suggestions are based on reading behavior and may be inaccurate"* | | | - [ ] | | - [ ] | - [ ] | |
-| F09-C3 | **HP:** Dùng account/tình huống thiếu dữ liệu → mở card | Domain `has_sufficient_data: false` bị loại; khi hết domain hợp lệ → *"Not enough data yet"* | | | | | - [ ] | - [ ] | |
-| F09-C4 | **HP:** Tắt consent cá nhân hóa → mở card | Card **VẪN render** (xem insight không cần consent) + note link sang Privacy Center | | | | | - [ ] | - [ ] | |
-| F09-C5 | **HP:** Bật Privacy Mode → mở card | Card render + note *"New data is not being recorded while Privacy Mode is on"* | | | | | - [ ] | - [ ] | |
-| F09-C6 | **HP:** Bấm Dismiss trên card → quay lại trang sau | Card biến mất 24h (suppress local) | | | | | - [ ] | - [ ] | |
-| F09-C7 | **BD:** Có domain với `quiz_trend` up/down/flat và domain trend null → nhìn các dòng | Icon/màu đúng theo trend; trend null → không hiện icon | | | | | - [ ] | - [ ] | |
-| F09-C8 | **BD:** Domain có `avg_quiz_score` lẻ (vd 3.6667) → nhìn dòng đó | Score format hợp lý (1 chữ số thập phân) | | | | | - [ ] | - [ ] | |
-| F09-C9 | **BD:** Đọc kỹ copy các dòng insight | Copy mang tính gợi ý heuristic — KHÔNG nói chắc kiểu "you understood X%" (FR-PRV-06 semantics) | | | - [ ] | | - [ ] | | |
-| F09-C10 | **SYNC:** Xóa reading data của user (Privacy Center) → mở lại insights | Tín hiệu khó (pair user×domain) reset — insights quay về trạng thái chưa đủ data | - [ ] | | - [ ] | | - [ ] | | |
-| F09-C11 | **QA:** Đọc nhiều bài cùng 1 domain + làm quiz điểm thấp → mở card | Domain đó xuất hiện với difficulty label đúng logic BE | | | | | - [ ] | - [ ] | |
+| F09-C1 | **HP:** Mở Domain Insights card sau khi đọc nhiều domain | Chỉ hiện domain có `difficulty_signal != "none"`; mỗi dòng: difficulty label, `avg_quiz_score` + `quiz_trend`, `assist_request_rate` | - [x] | | - [x] | | - [x] | - [x] | ✅ probe-f08-f09.mjs: seed 5 domain — chỉ 3 row render (busy/hard/mid, đủ quiz ≥2); cột Domain/Độ khó/Điểm quiz TB/Xu hướng/Tần suất nhờ AI/Mẫu đủ |
+| F09-C2 | **HP:** Nhìn đáy card | Disclaimer bắt buộc hiển thị: *"Suggestions are based on reading behavior and may be inaccurate"* | | | - [x] | | - [x] | - [x] | ✅ `[data-rh-insights-disclaimer]`: "…có thể không chính xác… (Suggestions are based on reading behavior and may be inaccurate)" |
+| F09-C3 | **HP:** Dùng account/tình huống thiếu dữ liệu → mở card | Domain `has_sufficient_data: false` bị loại; khi hết domain hợp lệ → *"Not enough data yet"* | | | - [x] | | - [x] | - [x] | ✅ acc2 1 quiz → "Not enough data yet" (không row); acc1 domain insufficient (1 quiz) bị loại khỏi bảng |
+| F09-C4 | **HP:** Tắt consent cá nhân hóa → mở card | Card **VẪN render** (xem insight không cần consent) + note link sang Privacy Center | | | - [x] | | - [x] | - [x] | ✅ PATCH consent=false (GET version + PATCH — endpoint yêu cầu optimistic concurrency) → `[data-rh-insights-consent-note]` + link hiển thị, bảng vẫn 3 row; bật lại OK |
+| F09-C5 | **HP:** Bật Privacy Mode → mở card | Card render + note *"New data is not being recorded while Privacy Mode is on"* | | | - [x] | - [x] | - [x] | - [x] | ✅ Privacy ON → `[data-rh-insights-privacy-note]` hiển thị + bảng vẫn render (insights đọc dữ liệu cũ, không ghi mới) |
+| F09-C6 | **HP:** Bấm Dismiss trên card → quay lại trang sau | Card biến mất 24h (suppress local) | | | - [x] | | - [x] | - [x] | ✅ "Ẩn trong 24 giờ" (`[data-rh-insights-dismiss]`) → ẩn ngay + reload vẫn ẩn; localStorage `readhead_web_insights_dismissed_until` > now; xóa key → hiện lại |
+| F09-C7 | **BD:** Có domain với `quiz_trend` up/down/flat và domain trend null → nhìn các dòng | Icon/màu đúng theo trend; trend null → không hiện icon | | | - [x] | | - [x] | - [x] | ✅ busy ↑ (0.2→0.8 improving), hard ↓ (0.8→0.2 declining), mid → (stable). **FIX FE thật: BE `quiz_trend` ∈ improving/declining/stable nhưng FE map `up/down/flat` → icon luôn rơi về →; sửa `analytics.ts`** |
+| F09-C8 | **BD:** Domain có `avg_quiz_score` lẻ (vd 3.6667) → nhìn dòng đó | Score format hợp lý (1 chữ số thập phân) | | | - [x] | | - [x] | - [x] | ✅ mid.example 11/15 quiz → "73.3%" (toFixed(1)); busy "80.0%", hard "20.0%" |
+| F09-C9 | **BD:** Đọc kỹ copy các dòng insight | Copy mang tính gợi ý heuristic — KHÔNG nói chắc kiểu "you understood X%" (FR-PRV-06 semantics) | - [x] | | - [x] | | - [x] | | ✅ disclaimer dùng "có thể không chính xác"; difficulty/trend là label gợi ý từ BE rule engine, không phải kết luận chắc chắn |
+| F09-C10 | **SYNC:** Xóa reading data của user (Privacy Center) → mở lại insights | Tín hiệu khó (pair user×domain) reset — insights quay về trạng thái chưa đủ data | - [x] | | - [x] | | - [x] | | ✅ DELETE quiz_records+reading_history+conversations (cascade nguồn insights) → reload → "Not enough data yet", 0 ghost row |
+| F09-C11 | **QA:** Đọc nhiều bài cùng 1 domain + làm quiz điểm thấp → mở card | Domain đó xuất hiện với difficulty label đúng logic BE | | | - [x] | | - [x] | - [x] | ✅ hard.example 7 quiz avg 0.2 (< 0.45) → "Rất khó" (high); busy/mid 0.8/0.7333 → "Hơi khó" (low, assist rate cao); khớp BE rule engine (threshold 0.6, margin 0.15) |
 
 ## F10 · Export notes (MD/PDF/JSON)
 
