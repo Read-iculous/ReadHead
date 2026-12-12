@@ -55,11 +55,13 @@
 
 | ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
 |---|---|---|---|---|---|---|---|---|---|
-| F03-C1 | **HP:** Gõ từ khóa vào ô tìm kiếm | Kết quả đúng chủ đề; từ khóa được tô sáng trong kết quả | | | - [ ] | | - [ ] | - [ ] | |
-| F03-C2 | **BD:** Gõ không dấu / sai chính tả | ⚠︎ Có tìm được (fuzzy) hay chỉ khớp chính xác? — chốt | | | - [ ] | | - [ ] | | ⚠︎ cần owner chốt |
-| F03-C3 | **BD:** Gõ ký tự lạ `<script>`, `%`, `*` | Không crash, không vỡ layout, không thực thi gì | | | | - [ ] | - [ ] | - [ ] | |
-| F03-C4 | **UI:** Gõ từ khóa không có kết quả | Hiện "No articles match your search. Try different keywords, or browse the full list." — không bao giờ trống trơn | | | - [ ] | | - [ ] | - [ ] | |
-| F03-C5 | **QA:** Search khi đang xem bản hướng dẫn offline (cache) | Vẫn tìm được — chỉ mục tìm kiếm có sẵn theo build | | - [ ] | | | - [ ] | - [ ] | |
+| F03-C1 | **HP:** Gõ từ khóa vào ô tìm kiếm | Kết quả đúng chủ đề; từ khóa được tô sáng trong kết quả | | | - [x] | | - [x] | - [x] | ✅ PASS — probe: "quiz" → 2 hit đúng chủ đề (bài Sử dụng extension + troubleshooting) với 2 `<mark>` tô sáng; "OpenAI" → 1 hit đúng bài BYOK + mark; hiển thị kèm matched heading + snippet |
+| F03-C2 | **BD:** Gõ không dấu / sai chính tả | ⚠︎ Có tìm được (fuzzy) hay chỉ khớp chính xác? — chốt | | | - [x] | | - [x] | | ✅ PASS — **OWNER CHỐT 2026-12-12: giữ cơ chế hiện tại (substring chính xác + chuẩn hóa không dấu)**. Đo thật: "goi y" → 2 hit, "cai dat" → 2 hit (normalize NFD bỏ dấu + đ→d, AND-token); sai chính tả "quizz" → 1 hit (trùng hợp khớp "quizzes" trong EN — vẫn là substring, không phải fuzzy engine). Unit test đã khóa: "cai dat" → installation, diacritic-insensitive |
+| F03-C3 | **BD:** Gõ ký tự lạ `<script>`, `%`, `*` | Không crash, không vỡ layout, không thực thi gì | | | | - [x] | - [x] | - [x] | ✅ PASS — probe 4 payload: `<script>alert(1)</script>`, `%`, `*`, `' OR 1=1 --` → CẢ 4 rơi vào zero-state trung tính (query coi là text thường), 0 `<mark>`, 0 phần tử `<script>` inject, 0 pageerror, 0 dialog, search hoạt động bình thường ngay sau đó. React escape + AND-token substring = bền vững |
+| F03-C4 | **UI:** Gõ từ khóa không có kết quả | Hiện "No articles match your search. Try different keywords, or browse the full list." — không bao giờ trống trơn | | | - [x] | | - [x] | - [x] | ✅ PASS — probe: "zzzqqxqxxxyz" → EmptyState đúng copy song ngữ: vi "Không có bài nào khớp từ khóa. Thử từ khóa khác, hoặc xem danh sách đầy đủ." / en khớp chữ trong checklist từng chữ; trang không bao giờ trống |
+| F03-C5 | **QA:** Search khi đang xem bản hướng dẫn offline (cache) | Vẫn tìm được — chỉ mục tìm kiếm có sẵn theo build | | - [x] | | | - [x] | - [x] | ✅ PASS — probe: setOffline thật → search "gaze" → 1 hit (search client-side 100%, chỉ mục là mảng DOC_ARTICLES trong bundle). Ghi chú: reload-full khi offline trong **dev mode** fail do vite cần dev server — không phải defect: promise offline là của **bản build** (bundle ES tĩnh, FE-22); test bản build offline xem F04-C1 |
+
+### F03 — Kết quả 2026-12-12 — **5/5 PASS** (probe `probe-f03-docs-search.mjs` 11/11 checks trên Chrome thật; owner chốt C2 giữ substring + chuẩn hóa không dấu)
 
 ## F04 · Bản hướng dẫn offline & banner lệch phiên bản
 
