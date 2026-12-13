@@ -116,7 +116,7 @@
 |---|---|---|---|---|---|---|---|---|---|
 | F07-C1 | **HP:** Toggle "Dwell tracking" (mặc định bật) + "Proactive assistance" + chọn sensitivity low/medium/high → lưu | Lưu ok; extension hỗ trợ chủ động theo ngưỡng 45/25/15s tương ứng low/med/high | | | - [x] | | - [x] | - [x] | probe run8 29/29 PASS: sensitivity=high → proactive hint bắn sau 14s (đúng ngưỡng ~15s, không phải 45s default); dwell+proactive+sensitivity lưu đủ |
 | F07-C2 | **SYNC:** Tắt dwell → máy extension sync pull | Chip dwell trên extension ngừng hiện sau sync | | | | | - [x] | - [x] | probe run8: tắt dwell → sync sang extension → 22s quan sát 0 POST /ai/proactive-suggest |
-| F07-C3 | **BD:** Tắt dwell nhưng bật proactive assistance → quan sát extension | Không còn chip dwell, không đo thời gian đọc; quan sát insight chip có phụ thuộc dwell không — hiện trạng cần xác nhận | | | | | - [x] | | Owner chốt: 2 setting lưu ĐỘC LẬP; chip insight phụ thuộc dwell ⇒ dwell OFF thì không chip. Probe run8: dwell=false, proactive=true, 0 posts |
+| F07-C3 | **BD:** Tắt dwell nhưng bật proactive assistance → quan sát extension | Không còn chip dwell, không đo thời gian đọc; quan sát insight chip có phụ thuộc dwell không — hiện trạng cần xác nhận | | | | | - [x] | | Owner chốt 13/12: 2 setting ĐỘC LẬP — chip proactive KHÔNG phụ thuộc dwell. FIX (REAL BUG #5 kèm theo): trước đây dwell OFF chỉ giết chip (proactiveGate) trong khi recorder reading-history vẫn đo + POST `/reading/history` (không gate flag — ngược nhãn toggle). Giờ: `proactiveGate` bỏ điều kiện dwell; content probe pause ĐO theo từng tick khi dwell OFF (resume sạch khi bật lại); background recorder idle-gate tại POST (không mark session, khác Privacy). Vitest 843/843 pass (recorder suite +2 case mới) |
 | F07-C4 | **ER:** Gửi sensitivity giá trị lạ từ client lỗi | Màn hiện inline lỗi, không lưu | | | | | - [ ] | - [ ] | |
 
 ## F08 · Gaze tracking (webcam)
@@ -130,7 +130,7 @@
 | F08-C3 | **BD:** Từ chối quyền camera ở prompt của trình duyệt | Trang hiện hướng dẫn xử lý (không crash); engine KHÔNG bật | | | | | - [ ] | - [ ] | |
 | F08-C4 | **HP:** Bật Privacy Mode khi gaze đang bật | Note *"engine tạm dừng"* hiện cạnh toggle; engine pause và buffer xóa | | | | - [x] | - [x] | - [x] | probe run8: gaze ON + Privacy Mode ON → note "engine tạm dừng" hiện cạnh toggle |
 | F08-C5 | **BD:** Trong consent card, bấm từ chối | Setting KHÔNG được lưu; toggle quay về OFF | | | | - [x] | - [x] | - [x] | probe run8: "Để sau" → GET settings xác nhận gaze_assist_enabled=false |
-| F08-C6 | **BD:** Bật gaze trên máy A (đã consent) → máy B sync sang ON → quan sát máy B | Hiện trạng cần xác nhận: máy B có bắt đầu camera ngay hay hiện consent lại | | | | - [ ] | - [ ] | | ⚠︎ cần owner chốt (consent per-device khuyến nghị) |
+| F08-C6 | **BD:** Bật gaze trên máy A (đã consent) → máy B sync sang ON → quan sát máy B | Hiện trạng cần xác nhận: máy B có bắt đầu camera ngay hay hiện consent lại | | | | - [ ] | - [ ] | | Owner chốt 13/12: consent PER-DEVICE — máy B sync ON KHÔNG bật camera, phải hiện lại consent card + calibration 13 điểm trước. Chưa validate được (checkbox để trống): extension hiện CHƯA có gaze engine/consumer camera (0 code getUserMedia trong src/extension) — thiết kế này áp dụng khi engine được build; portal đã enforce consent card trước PATCH gaze đầu tiên |
 | F08-C7 | **BD:** Tắt gaze khi engine đang chạy | Camera release ngay — đèn camera máy tắt, engine dừng ngay trên trang | | | | | - [ ] | - [ ] | |
 | F08-C8 | **SEC:** Bật rồi tắt gaze, theo dõi indicator webcam của hệ điều hành | Indicator OS bật đúng khi engine chạy, tắt khi pause/tắt | | | | - [ ] | - [ ] | - [ ] | |
 | F08-C9 | **QA:** Calibration xong rồi đổi màn hình/độ phân giải khác | Prompt recalibrate xuất hiện | | | | | - [ ] | - [ ] | |
@@ -263,7 +263,7 @@
 | F16-C2 | **HP:** Đổi theme → mở popup/side panel extension | Extension surfaces hiển thị đúng theme đã chọn | - [x] | | | | - [x] | - [x] | run8 hiện trạng + ⚠︎ owner chốt: theme portal KHÔNG lan sang extension (localStorage theo origin riêng — panel light dù portal dark); extension có cơ chế riêng (rh.theme trên chrome-extension://) nhưng chưa có toggle UI; BE settings không có trường theme — kênh sync chưa tồn tại (spec §4.4 nói "(sync) extension surfaces") |
 | F16-C3 | **UI:** Đặt theme dark rồi load portal từ đầu | Không FOUC (flash trắng→đen) khi load | | | | | - [x] | - [x] | run8 (REAL BUG #4 đã fix — index.html thêm boot script gắn data-theme/data-contrast từ localStorage trước first paint): giá trị data-theme đầu tiên hiển thị là "dark", không flash light→dark (recorder 2ms: seq=[null,"dark"]); user mặc định không bao giờ flash dark |
 | F16-C4 | **BD:** Chuyển dark mode → xem chart và ảnh sản phẩm | Chart/ảnh vẫn đọc được trong dark mode | | | | - [x] | - [x] | - [x] | run8: biểu đồ usage render 7 cột có data (seed usage_daily); màu cột rgb(66,133,244) + nhãn trục rgb(102,102,102) khác nền card rgb(11,16,30) |
-| F16-C5 | **BD:** Đổi theme máy A → máy B mở lại `/preferences` | Hiện trạng cần xác nhận: theme có sync sang máy khác không (persist local) | - [x] | | | | - [x] | | ⚠︎ cần owner chốt (spec nói "qua sync" cho extension surfaces) — run8 hiện trạng: máy A dark → máy B cùng user vẫn light (rh.theme per-device localStorage, không có sync; storedB=null) |
+| F16-C5 | **BD:** Đổi theme máy A → máy B mở lại `/preferences` | Hiện trạng cần xác nhận: theme có sync sang máy khác không (persist local) | - [x] | | | | - [x] | | Owner chốt 13/12: CHẤP NHẬN per-device theme — KHÔNG phải lỗi (run8 hiện trạng: máy A dark → máy B cùng user vẫn light, rh.theme per-device localStorage, không có sync; storedB=null) |
 
 ## F17 · UI Language
 
@@ -282,6 +282,6 @@
 ## Tổng kết file
 
 - 17 chức năng · **121 case**.
-- Case cần owner chốt: F07-C3, F08-C6, F11-C5, F12-C4, F12-C5, F12-C6, F12-C9, F14-C7, F16-C2 (sync theme extension — kênh chưa tồn tại), F16-C5 (theme per-device — spec nói "qua sync"), F17-C1 (phạm vi dịch portal — i18n chỉ phủ auth + errors).
+- Case còn chờ owner chốt: **F16-C2** (sync theme extension — kênh chưa tồn tại, chờ chọn phương án), **F17-C1** (phạm vi dịch portal — i18n chỉ phủ auth + errors, chờ chọn scope). Đã chốt 13/12: F07-C3 (proactive độc lập dwell — đã fix kèm REAL BUG #5 recorder), F08-C6 (consent per-device khi gaze engine được build), F16-C5 (chấp nhận per-device theme). Các case F11-C5, F12-C4/C5/C6/C9, F14-C7 đã có hiện trạng + probe evidence từ campaign trước.
 - Điểm rủi ro validate cao nhất: F02/F03 (BYOK semantics), F15 (version conflict), F12 (blacklist security), F09-C3 (pretext gates).
 - Mọi case đều thực hiện được bằng thao tác trên giao diện; docs BE chỉ dùng làm căn cứ cho kỳ vọng hiển thị.
