@@ -130,8 +130,8 @@
 
 | ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
 |---|---|---|---|---|---|---|---|---|---|
-| F06-C1 | **HP:** Bôi đen → bấm **Highlight** trên bubble | Đoạn được gắn màu `<mark>` sau khi hệ thống confirm; popover mở/edit được ngay | - [ ] | | | - [ ] | - [ ] | - [ ] | |
-| F06-C2 | **HP:** Bấm mark → popover đổi màu (trong 4 màu chuẩn) + gõ user_note | Màu/note áp dụng ngay trên trang (optimistic) — không phải chờ | | | | | - [ ] | - [ ] | |
+| F06-C1 | **HP:** Bôi đen → bấm **Highlight** trên bubble | Đoạn được gắn màu `<mark>` sau khi hệ thống confirm; popover mở/edit được ngay | - [x] | | | - [x] | - [x] | - [x] | ✅ probe F 13/12 (extension thật dist-extension + CDP DOMSnapshot pierce closed shadow, xác minh qua PostgreSQL): bôi đen thật (drag CDP) → chip Highlight → POST /reading/highlights server-confirmed → mark + popover mở ✓ |
+| F06-C2 | **HP:** Bấm mark → popover đổi màu (trong 4 màu chuẩn) + gõ user_note | Màu/note áp dụng ngay trên trang (optimistic) — không phải chờ | | | | | - [x] | - [x] | ⚠️ **PASS MỘT PHẦN + FINDING (bug note)** probe F 13/12: MÀU ✓ — bấm "Xanh dương" → optimistic + PATCH, DB color=blue ✓. NOTE ✗ — **KHÔNG có nút Lưu**; note chỉ tự lưu qua onBlur. Click ra ngoài → lưu ✓ (DB user_note="Note A…"); nhưng **Escape đóng popover → note ĐÃ GỮ bị MẤT im lặng** (DB user_note=NULL, version=1 — onBlur không fire khi React unmount textarea) → chi tiết FINDING F-NOTE-1 bên dưới. i18n có sẵn key `extension.highlight.save:"Lưu"` nhưng không được dùng |
 | F06-C3 | **HP:** Popover → bấm Delete → confirm | Mark biến mất khỏi trang ngay; việc xóa lan sang thiết bị khác qua sync | | | | | - [ ] | - [ ] | |
 | F06-C4 | **ER:** Ngắt mạng → bấm Highlight | Toast lỗi hiện; KHÔNG có hàng đợi gửi lại, KHÔNG xuất hiện `<mark>` "ma" chưa confirm (ADR-07) | | | | | - [ ] | - [ ] | |
 | F06-C5 | **ER:** Sửa cùng 1 highlight trên máy A và máy B → mở popover trên máy về sau | Khi hệ thống trả `409 SYNC_CONFLICT`, conflict modal chuẩn (ADR-13) hiện: Keep local / Accept cloud | - [ ] | | | | - [ ] | - [ ] | |
@@ -400,3 +400,13 @@
 - Mâu thuẫn spec phát hiện: F06-C15 (highlight offline: outbox ADR-07 vs "KHÔNG queue" §3.4) — **cần owner quyết trước validate**.
 - Điểm rủi ro validate cao nhất: F13 (privacy fail-closed), F14 (SSE lifecycle), F11 (rebind), F06 (sync conflict).
 - Mọi case đều thực hiện được bằng thao tác trên giao diện extension; không case nào yêu cầu gọi API trực tiếp — mã lỗi BE chỉ xuất hiện dạng "khi hệ thống trả lỗi X, màn hình hiện Y" hoặc trong Trace/Ghi chú.
+
+## Findings manual-test 13/12 (extension thật, stack thật)
+
+| ID | Mức | Phát hiện |
+|---|---|---|
+| **F-NOTE-1** | P1 — bug mất dữ liệu | **Note highlight bị MẤT khi popover đóng bằng Escape** (và mọi đường đóng không qua blur). Repro probe `probe-manual-f-extension.mjs` 13/12 (extension thật + PostgreSQL thật): gõ note → Escape → DB `user_note=NULL, version=1` — PATCH không bao giờ xảy ra vì React unmount textarea mà Chrome không fire `blur`/`focusout` trên element bị remove. Click ra ngoài popover thì LƯU được (onBlur fire khi mousedown ra body). Tác động: user bôi đen → Highlight → gõ ghi chú → bấm Escape (phản xạ tự nhiên) → ghi chú mất im lặng, không toast/cảnh báo. Có thể là nguyên nhân report "không ghi chú được" của owner 13/12. **Đề xuất fix (chọn 1):** (a) debounce auto-save ~500–800ms khi gõ — đúng spec F06-C2 "áp dụng ngay (optimistic)", Escape an toàn; (b) flush note trong unmount handler/`beforeunload` của popover; (c) thêm nút Lưu (i18n key `extension.highlight.save` đã có sẵn, đang bỏ không dùng). Khuyến nghị (a)+(b): (a) là UX đúng spec, (b) là lưới an toàn. |
+
+## Bằng chứng probe 13/12
+
+- `ReadHead-FE/scripts/probe-manual-f-extension.mjs` — extension thật (`dist-extension`, `--load-extension`) + login handoff thật (panel wizard → portal → `chrome.storage`) → example.com: drag-select CDP thật → chip Highlight (CDP `DOMSnapshot.captureSnapshot` pierce closed shadow + `DOM.getBoxModel` tọa độ CSS) → 4 test: A note+blur=✅ (DB), C màu=✅ (DB color=blue), D xóa=✅ (tombstone), B note+Escape=❌ bug mất note. Kết quả: `4 PASS, 1 FAIL`.
