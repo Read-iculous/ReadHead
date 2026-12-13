@@ -73,3 +73,34 @@
 
 - SRS/HCI (`ReadHead/.docs/HCI*.md`) — theo yêu cầu owner, trace chỉ dùng BE + FE.
 - `ReadHead-BE/.docs/development/e2e-scenarios.md` (G0–G10) — dùng như nguồn cross-check khi validate, không nhân bản vào checklist.
+
+---
+
+## 6. Trạng thái validate campaign (đợt 12/2026)
+
+Số liệu đếm tự động trên role-cells (`- [x]` / `- [ ]`) — 1 case có thể có nhiều role-cell.
+
+| File | Phạm vi | Tick / tổng cells | Trạng thái |
+|---|---|---|---|
+| 01-extension-popup | Extension popup (MV3) | 0 / 96 | chờ owner — cần extension thật trong Chrome |
+| 02-extension-inpage | In-page (bubble, chips, chat, quiz) | 0 / 599 | chờ owner — cần extension thật; 6 case gaze chờ feature work getUserMedia |
+| 03-extension-onboarding | Wizard + PDF + token handoff | 0 / 197 | chờ owner — handoff portal→extension cần retest 5 phút (đang chờ owner) |
+| 04-portal-public-auth | Public auth (register/login/reset/verify/handoff) | 504 / 505 | ✅ đã validate đợt trước (bugs #11–#15 đã fix) |
+| 05-portal-home-help | Help center | 80 / 81 | ✅ đã validate đợt trước |
+| 06-portal-account-dashboard | Account + dashboard | 264 / 265 | ✅ đã validate đợt trước |
+| 07-portal-settings-preferences | Settings + preferences (BYOK, privacy) | 288 / 323 | phần API/logic đã tick; 35 cells UI-thuần + 6 gaze → owner |
+| 08-portal-data-pages | Highlights/conversations/quiz | 168 / 179 | ✅ có section Trạng thái riêng (11 cells còn lại UI-thuần) |
+| 09-portal-admin | Admin portal | 108 / 141 | 30/52 case tick tầng BE/API (probe 65/65); REAL BUG #17/#18 đã fix (PR #60 chờ merge) |
+| 10-cross-cutting | Shared states portal + extension | 74 / 208 | 27 case portal-side tick qua 4 probe (50/51 checks); extension/2-máy → owner; 3 finding chờ owner chốt |
+
+**Probe real-stack đã chạy (tất cả PASS, self-cleaning):** file 08 (`probe-f08a/b`), file 09 (`probe-f09a` 33/33 + `probe-f09b` 32/32), file 10 (`probe-f10a` 23/23, `f10b` 7/7, `f10c` 6/6, `f10d` 14/15 — 1 FAIL là phát hiện hiện trạng F02-C6).
+
+**Bugs đã fix trong campaign:** #11–#15 (FE: wizard heal, retry đọc, portal i18n/logout, master-switch, model selector + handoff heal), #16 + ADR-01 dual delivery (BE PR #59 — đã merge), #17 (telemetry poisoned bucket) + #18 (PII phone pattern) (BE PR #60 — **chờ owner merge**).
+
+**Chờ owner:**
+1. Retest extension 5 phút (reload → login portal → "Kết nối với extension" → model Gemini hiện, hết lag) để chốt file 03 handoff + file 09 rows UI.
+2. Merge PR #60 (BE fix #17/#18).
+3. Chốt 3 finding file 10: F02-C6 (idle purge — thêm polling nền?), F03-C3/C4 (auto-retry 2 nhịp hay giữ manual), F07-C3 (tab takeover thành phiên B — chấp nhận hay sửa).
+4. Test extension-side cho file 01/02/03 + các row extension của file 10 (F04/F05/F06/F09) với 2 máy thật.
+5. Email thật qua SMTP (file 09 F04-C6).
+
