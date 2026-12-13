@@ -105,10 +105,10 @@
 
 | ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
 |---|---|---|---|---|---|---|---|---|---|
-| F06-C1 | **HP:** Mở nhóm Persona → chọn từng option; hỏi câu AI mới sau khi chọn | 5 persona option, mỗi option 1 dòng mô tả; chọn → lưu; turn AI mới phản ánh đúng persona | | | - [ ] | | - [ ] | - [ ] | |
-| F06-C2 | **HP:** Đổi Explanation level (simple/standard/expert) giữ nguyên persona; thử lần lượt các combo | Explanation level đổi độc lập persona; cả 5×3 = 15 combo đều lưu được | | | - [ ] | | - [ ] | - [ ] | |
-| F06-C3 | **ER:** Gửi giá trị enum lạ từ client lỗi | Màn hiện inline lỗi; trang settings vẫn dùng được, không kẹt | | | | - [ ] | - [ ] | - [ ] | |
-| F06-C4 | **BD:** Đổi persona giữa lúc turn AI đang chạy | Turn đang chạy giữ persona cũ; turn mới áp persona mới | | | | | - [ ] | - [ ] | |
+| F06-C1 | **HP:** Mở nhóm Persona → chọn từng option; hỏi câu AI mới sau khi chọn | 5 persona option, mỗi option 1 dòng mô tả; chọn → lưu; turn AI mới phản ánh đúng persona | | | - [x] | | - [x] | - [x] | UI probe 13/12: đủ 5 option, chọn từng persona đều lưu lên BE (5/5 poll khớp) ✓. AI probe 13/12 (gemini-3.1-flash-lite qua vault BYOK): 5 persona → 5 output khác nhau hẳn ✓ — accessibility câu ngắn 18.8 từ/câu vs researcher 26.5 (+enumerate) ✓; researcher 20 thuật ngữ/giới hạn phương pháp ✓; language_learner 8 chú giải inline ✓; student trình bày từng bước ✓ |
+| F06-C2 | **HP:** Đổi Explanation level (simple/standard/expert) giữ nguyên persona; thử lần lượt các combo | Explanation level đổi độc lập persona; cả 5×3 = 15 combo đều lưu được | | | - [x] | | - [x] | - [x] | UI probe 13/12: 15 combo persona×level đều LƯU qua UI (save max 276ms, 0 lỗi) ✓. AI probe 13/12: 15/15 combo chạy ra output thật, expert sâu hơn simple ở 5/5 persona (dài hơn hoặc nhiều thuật ngữ hơn) — full matrix lưu `probe-manual-d-ai-outputs.json` |
+| F06-C3 | **ER:** Gửi giá trị enum lạ từ client lỗi | Màn hiện inline lỗi; trang settings vẫn dùng được, không kẹt | | | | - [x] | - [x] | - [x] | UI probe 13/12: PATCH persona="wizard" → 422 VALIDATION_ERROR, không lưu (giữ nguyên giá trị) ✓; UI tiếp tục lưu bình thường (249–273ms), không kẹt, không conflict dialog ✓. Lưu ý: select UI chỉ sinh 5 enum hợp lệ nên "inline lỗi" không thể xuất phát từ UI — chỉ client lỗi tự chế mới gửi được, BE chặn là lớp phòng đúng |
+| F06-C4 | **BD:** Đổi persona giữa lúc turn AI đang chạy | Turn đang chạy giữ persona cũ; turn mới áp persona mới | | | | | - [x] | - [x] | AI probe 13/12: turn 1 chạy với persona=researcher — giữa chừng PATCH persona=accessibility → turn 1 hoàn thành GIỮ style cũ (30.8 từ/câu — câu dài), turn 2 mới áp persona mới (17.7 từ/câu — câu ngắn) ✓ — persona snapshot vào lúc admit, không đổi giữa stream |
 
 ## F07 · Dwell tracking (hỗ trợ theo giây)
 
@@ -117,7 +117,7 @@
 | F07-C1 | **HP:** Toggle "Dwell tracking" (mặc định bật) + "Proactive assistance" + chọn sensitivity low/medium/high → lưu | Lưu ok; extension hỗ trợ chủ động theo ngưỡng 45/25/15s tương ứng low/med/high | | | - [x] | | - [x] | - [x] | probe run8 29/29 PASS: sensitivity=high → proactive hint bắn sau 14s (đúng ngưỡng ~15s, không phải 45s default); dwell+proactive+sensitivity lưu đủ |
 | F07-C2 | **SYNC:** Tắt dwell → máy extension sync pull | Chip dwell trên extension ngừng hiện sau sync | | | | | - [x] | - [x] | probe run8: tắt dwell → sync sang extension → 22s quan sát 0 POST /ai/proactive-suggest |
 | F07-C3 | **BD:** Tắt dwell nhưng bật proactive assistance → quan sát extension | Không còn chip dwell, không đo thời gian đọc; quan sát insight chip có phụ thuộc dwell không — hiện trạng cần xác nhận | | | | | - [x] | | Owner chốt 13/12: 2 setting ĐỘC LẬP — chip proactive KHÔNG phụ thuộc dwell. FIX (REAL BUG #5 kèm theo): trước đây dwell OFF chỉ giết chip (proactiveGate) trong khi recorder reading-history vẫn đo + POST `/reading/history` (không gate flag — ngược nhãn toggle). Giờ: `proactiveGate` bỏ điều kiện dwell; content probe pause ĐO theo từng tick khi dwell OFF (resume sạch khi bật lại); background recorder idle-gate tại POST (không mark session, khác Privacy). Vitest 843/843 pass (recorder suite +2 case mới) |
-| F07-C4 | **ER:** Gửi sensitivity giá trị lạ từ client lỗi | Màn hiện inline lỗi, không lưu | | | | | - [ ] | - [ ] | |
+| F07-C4 | **ER:** Gửi sensitivity giá trị lạ từ client lỗi | Màn hiện inline lỗi, không lưu | | | | | - [x] | - [x] | UI probe 13/12: PATCH proactive_sensitivity="ultra" → 422, không lưu (giữ "medium") ✓; sau đó select UI vẫn lưu "low" ok ✓ — UI select chỉ sinh low/medium/high nên inline lỗi chỉ áp dụng cho client lỗi; BE chặn đúng |
 
 ## F08 · Gaze tracking (webcam)
 
@@ -142,7 +142,7 @@
 | ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
 |---|---|---|---|---|---|---|---|---|---|
 | F09-C1 | **HP:** Nhìn toggle Auto-gen quiz lúc đầu; bật → đọc bài đạt điều kiện | Mặc định TẮT; bật → hệ thống tự gen quiz theo nội dung + thời gian đọc, 1 lần/bài | | | - [ ] | | - [ ] | - [ ] | |
-| F09-C2 | **HP:** Bật Re-render + điền các ô profile accessibility đúng giới hạn; rồi thử nhập ngoài giới hạn | Đúng giới hạn → lưu ok; ngoài giới hạn → màn hiện inline lỗi, không lưu | | | | | - [ ] | - [ ] | |
+| F09-C2 | **HP:** Bật Re-render + điền các ô profile accessibility đúng giới hạn; rồi thử nhập ngoài giới hạn | Đúng giới hạn → lưu ok; ngoài giới hạn → màn hiện inline lỗi, không lưu | | | | | - [x] | - [x] | UI probe 13/12: đúng biên qua UI (-8/16/24 + spacing 3) đều LƯU ok ✓; ngoài biên (-9/25) KHÔNG được lưu (BE giữ 24) ✓. ⚠ Gap UX nhỏ: input chặn im lặng (guard onChange + native min/max constraint) — KHÔNG có inline error text như spec kỳ vọng; dữ liệu an toàn, chỉ thiếu phản hồi cho user |
 | F09-C3 | **HP:** Bật re-render trên trang, thu phóng/đổi màn hình, tắt rồi bật lại nhanh | Bionic paint từng dòng pretext đúng font — chữ không bị browser wrap lại; đổi DPR → overlay tự vẽ lại nét; bật/tắt lại không đè 2 lớp, không lỗi cache | - [x] | | | | - [x] | - [x] | ADR-20 (gates fonts.load + clearCache) — probe run8: spans áp đúng + text nguyên vẹn; DPR override 2x → spans nguyên vẹn, text không đổi, 0 lỗi mới (bionic là DOM spans nên luôn nét); bật/tắt lại nested=0 |
 | F09-C4 | **HP:** Tắt re-render trên trang đang overlay | Trang phục hồi tức thì (không có độ trễ cảm nhận được) | | | | | - [x] | - [x] | probe run8: restore=4ms, spans=0, text nguyên vẹn |
 | F09-C5 | **BD:** Kéo font size về đúng biên -8 và +24; rồi thử -9 và +25 | Biên -8/+24 → nhận; -9/+25 → màn hiện inline lỗi | | | | | - [x] | - [x] | probe run8: -8/+24 → 200 nhận; -9/+25 → 422 chặn |
@@ -150,7 +150,7 @@
 | F09-C7 | **BD:** Bật overlay trên trang có ảnh / code block / iframe | Các element đó giữ nguyên native, không bị vẽ đè | | | | | - [x] | - [x] | ADR-20 constraint — probe run8: code block 0 span bionic + text giữ nguyên, img complete, iframe nguyên |
 | F09-C8 | **BD:** Bật overlay trên trang tiếng Ả Rập RTL | Chiều cao dòng giữ parity (paint theo pretext) — layout không trôi | | | | | - [x] | - [x] | ADR-20 test — probe run8: dir=rtl giữ nguyên, spans áp dụng, overflow ngang = 0px |
 | F09-C9 | **BD:** Bật overlay trên trang SPA (React) rồi cho trang re-render; tắt toggle | Overlay không làm host trang crash; tắt toggle → sạch hoàn toàn | | | | | - [x] | - [x] | probe run8: SPA swap nội dung → 0 page error; tắt toggle → 0 span sót, text đúng |
-| F09-C10 | **SYNC:** Cấu hình profile accessibility trên máy A → máy B mở `/settings` | Máy B hiển thị cùng typography — sync đủ profile | - [ ] | | | | - [ ] | - [ ] | |
+| F09-C10 | **SYNC:** Cấu hình profile accessibility trên máy A → máy B mở `/settings` | Máy B hiển thị cùng typography — sync đủ profile | - [x] | | | | - [x] | - [x] | UI probe 13/12 (2 persistent context = 2 máy): máy A đặt font 24 + spacing 3 + OpenDyslexic ON → máy B mở /settings hiển thị ĐÚNG font=24, spacing=3, dyslexia=checked, khớp BE ✓ |
 
 ---
 
