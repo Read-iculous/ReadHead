@@ -282,6 +282,6 @@
 ## Tổng kết file
 
 - 17 chức năng · **121 case**.
-- Case cần owner chốt: F07-C3, F08-C6, F11-C5, F12-C4, F12-C5, F12-C6, F12-C9, F14-C7, F16-C5.
+- Case cần owner chốt: F07-C3, F08-C6, F11-C5, F12-C4, F12-C5, F12-C6, F12-C9, F14-C7, F16-C2 (sync theme extension — kênh chưa tồn tại), F16-C5 (theme per-device — spec nói "qua sync"), F17-C1 (phạm vi dịch portal — i18n chỉ phủ auth + errors).
 - Điểm rủi ro validate cao nhất: F02/F03 (BYOK semantics), F15 (version conflict), F12 (blacklist security), F09-C3 (pretext gates).
 - Mọi case đều thực hiện được bằng thao tác trên giao diện; docs BE chỉ dùng làm căn cứ cho kỳ vọng hiển thị.
