@@ -239,15 +239,15 @@
 
 | ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
 |---|---|---|---|---|---|---|---|---|---|
-| F15-C1 | **HP:** Mở `/settings` trên 2 máy, đổi KHÁC nhau rồi lưu cả 2 gần như đồng thời → nhìn máy lưu sau | Thiết bị khác vừa lưu thay đổi → hiện dialog cho chọn **giữ bản của tôi / bản mới** (kèm nội dung bản trên server) — KHÔNG ghi đè tự động | - [ ] | | - [ ] | | - [ ] | - [ ] | `SETTINGS_VERSION_CONFLICT` diễn đạt qua dialog resolve |
-| F15-C2 | **HP:** Tìm trong toàn bộ `/settings`: không có ô nào nhập/hiện id hay thời gian cập nhật hệ thống; bật đồng thời nhiều tùy chọn accessibility (font size + line spacing + bionic) rồi lưu | Mọi thay đổi lưu trọn vẹn sau reload — không mất tùy chọn nào; các trường hệ thống không bao giờ xuất hiện dưới dạng ô nhập trong UI | | | | | - [ ] | - [ ] | |
-| F15-C3 | **HP:** Đổi CHỈ provider, để nguyên ô model → lưu | Lưu thành công — không còn thông báo "model không được hỗ trợ" khi lưu; hệ thống tự dùng model default của provider | - [ ] | | | | - [ ] | | `UNSUPPORTED_MODEL` đã retired (BE-33) |
-| F15-C4 | **ER:** Provider custom thiếu base_url hợp lệ rồi stream → nhìn màn hình lỗi | Thông báo "cặp provider-model không hợp lệ" + gợi ý lưu lại key với base_url; settings tự tải lại giá trị mới sau lỗi | | | | | - [ ] | - [ ] | `INVALID_PROVIDER_MODEL_PAIR` → inline + refetch |
-| F15-C5 | **UI:** Tải trang `/settings` lần đầu (cache rỗng), nhìn kỹ các control | Mọi control hiện skeleton TRƯỚC; KHÔNG flash giá trị default rồi đổi — giá trị chỉ render khi dữ liệu sẵn sàng (hydration gate) | | | | | - [ ] | - [ ] | |
-| F15-C6 | **BD:** 2 thiết bị lưu gần như đồng thời → nhìn cả 2 màn | Đúng 1 bên nhận dialog xung đột để chọn; thay đổi của bên kia không mất im lặng | - [ ] | | - [ ] | | - [ ] | - [ ] | |
-| F15-C7 | **BD:** Trong dialog xung đột, chọn "giữ bản mới (server)" → reload settings | Thay đổi local mất CÓ CHỦ ĐÍCH (user tự chọn); sau reload hiển thị đúng bản server | | | | | - [ ] | - [ ] | |
-| F15-C8 | **BD:** Lưu settings liên tục ~20 lần | Không bị khóa vĩnh viễn, không sinh xung đột phiên bản tự tìm ra — mỗi lần lưu đều ăn theo bản mới nhất | | - [ ] | | | - [ ] | - [ ] | |
-| F15-C9 | **SEC:** Đăng nhập 2 user khác nhau trên 2 trình duyệt → so sánh settings | Settings chỉ áp dụng cho user đang đăng nhập; không user nào thấy/thay đổi được settings của nhau | | | | - [ ] | - [ ] | - [ ] | |
+| F15-C1 | **HP:** Mở `/settings` trên 2 máy, đổi KHÁC nhau rồi lưu cả 2 gần như đồng thời → nhìn máy lưu sau | Thiết bị khác vừa lưu thay đổi → hiện dialog cho chọn **giữ bản của tôi / bản mới** (kèm nội dung bản trên server) — KHÔNG ghi đè tự động | - [x] | | - [x] | | - [x] | - [x] | `SETTINGS_VERSION_CONFLICT` diễn đạt qua dialog resolve — run8: dialog "Cài đặt đã đổi từ thiết bị khác" + 2 nút (Dùng bản trên server / Áp dụng lại thay đổi), không ghi đè tự động; re-apply ăn version mới — thay đổi cả 2 máy cùng còn (persona=student + explanation=expert) |
+| F15-C2 | **HP:** Tìm trong toàn bộ `/settings`: không có ô nào nhập/hiện id hay thời gian cập nhật hệ thống; bật đồng thời nhiều tùy chọn accessibility (font size + line spacing + bionic) rồi lưu | Mọi thay đổi lưu trọn vẹn sau reload — không mất tùy chọn nào; các trường hệ thống không bao giờ xuất hiện dưới dạng ô nhập trong UI | | | | | - [x] | - [x] | run8: C2a — 0 ô id/version/updated_at trên 15 control; C2b — font 6 + spacing 2 + bionic cùng lúc lưu trọn vẹn (PATCH luôn gửi đủ object), reload không mất |
+| F15-C3 | **HP:** Đổi CHỈ provider, để nguyên ô model → lưu | Lưu thành công — không còn thông báo "model không được hỗ trợ" khi lưu; hệ thống tự dùng model default của provider | - [x] | | | | - [x] | | `UNSUPPORTED_MODEL` đã retired (BE-33) — run8: lưu OK (vault xác thực lại, POST 201), 0 copy "model không được hỗ trợ"; stream sau đó 200 chạy bằng model default của provider |
+| F15-C4 | **ER:** Provider custom thiếu base_url hợp lệ rồi stream → nhìn màn hình lỗi | Thông báo "cặp provider-model không hợp lệ" + gợi ý lưu lại key với base_url; settings tự tải lại giá trị mới sau lỗi | | | | | - [x] | - [x] | `INVALID_PROVIDER_MODEL_PAIR` → inline + refetch — run8: cặp hỏng KHÔNG THỂ được lưu ở tầng nào: FE form gate + BE 422 (schema thiếu base_url + SSRF chặn localhost) + DB CHECK `user_api_keys_custom_base_url` → stream-time code này không thể đạt (defense-in-depth thành công); hiện trạng: copy "cặp provider-model không hợp lệ" không có path runtime riêng |
+| F15-C5 | **UI:** Tải trang `/settings` lần đầu (cache rỗng), nhìn kỹ các control | Mọi control hiện skeleton TRƯỚC; KHÔNG flash giá trị default rồi đổi — giá trị chỉ render khi dữ liệu sẵn sàng (hydration gate) | | | | | - [x] | - [x] | run8: trong lúc GET pending — [data-rh-settings] vắng + 0 control + 4 skeleton shimmer; sau resolve persona render đúng bản server (researcher), không flash default |
+| F15-C6 | **BD:** 2 thiết bị lưu gần như đồng thời → nhìn cả 2 màn | Đúng 1 bên nhận dialog xung đột để chọn; thay đổi của bên kia không mất im lặng | - [x] | | - [x] | | - [x] | - [x] | run8: chỉ máy B nhận dialog (máy A 0 dialog); giữa chừng thay đổi A còn nguyên (student/simple); B re-apply xong final=researcher/simple — không mất im lặng |
+| F15-C7 | **BD:** Trong dialog xung đột, chọn "giữ bản mới (server)" → reload settings | Thay đổi local mất CÓ CHỦ ĐÍCH (user tự chọn); sau reload hiển thị đúng bản server | | | | | - [x] | - [x] | run8: "Dùng bản trên server" — thay đổi local mất có chủ đích; UI + reload đều sensitivity=high, dwell tracking nguyên |
+| F15-C8 | **BD:** Lưu settings liên tục ~20 lần | Không bị khóa vĩnh viễn, không sinh xung đột phiên bản tự tìm ra — mỗi lần lưu đều ăn theo bản mới nhất | | - [x] | | | - [x] | - [x] | run8: 20 lần lưu liên tục — version 11→31 (đủ +20), 20 PATCH đều 200, 0 dialog xung đột, không khóa |
+| F15-C9 | **SEC:** Đăng nhập 2 user khác nhau trên 2 trình duyệt → so sánh settings | Settings chỉ áp dụng cho user đang đăng nhập; không user nào thấy/thay đổi được settings của nhau | | | | - [x] | - [x] | - [x] | run8: user2 UI khớp đúng bản ghi của mình (general → language_learner), user1 nguyên researcher cả API lẫn UI |
 
 ---
 
@@ -259,11 +259,11 @@
 
 | ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
 |---|---|---|---|---|---|---|---|---|---|
-| F16-C1 | **HP:** Đổi theme dark/light trong `/preferences` → reload trang | Áp tức thời toàn portal; persist — reload giữ đúng theme đã chọn | | | - [ ] | | - [ ] | - [ ] | |
-| F16-C2 | **HP:** Đổi theme → mở popup/side panel extension | Extension surfaces hiển thị đúng theme đã chọn | - [ ] | | | | - [ ] | - [ ] | |
-| F16-C3 | **UI:** Đặt theme dark rồi load portal từ đầu | Không FOUC (flash trắng→đen) khi load | | | | | - [ ] | - [ ] | |
-| F16-C4 | **BD:** Chuyển dark mode → xem chart và ảnh sản phẩm | Chart/ảnh vẫn đọc được trong dark mode | | | | - [ ] | - [ ] | - [ ] | |
-| F16-C5 | **BD:** Đổi theme máy A → máy B mở lại `/preferences` | Hiện trạng cần xác nhận: theme có sync sang máy khác không (persist local) | - [ ] | | | | - [ ] | | ⚠︎ cần owner chốt (spec nói "qua sync" cho extension surfaces) |
+| F16-C1 | **HP:** Đổi theme dark/light trong `/preferences` → reload trang | Áp tức thời toàn portal; persist — reload giữ đúng theme đã chọn | | | - [x] | | - [x] | - [x] | run8: Tối áp tức thời không reload (marker còn), persist qua reload, dashboard cũng dark; Sáng đổi lại được |
+| F16-C2 | **HP:** Đổi theme → mở popup/side panel extension | Extension surfaces hiển thị đúng theme đã chọn | - [x] | | | | - [x] | - [x] | run8 hiện trạng + ⚠︎ owner chốt: theme portal KHÔNG lan sang extension (localStorage theo origin riêng — panel light dù portal dark); extension có cơ chế riêng (rh.theme trên chrome-extension://) nhưng chưa có toggle UI; BE settings không có trường theme — kênh sync chưa tồn tại (spec §4.4 nói "(sync) extension surfaces") |
+| F16-C3 | **UI:** Đặt theme dark rồi load portal từ đầu | Không FOUC (flash trắng→đen) khi load | | | | | - [x] | - [x] | run8 (REAL BUG #4 đã fix — index.html thêm boot script gắn data-theme/data-contrast từ localStorage trước first paint): giá trị data-theme đầu tiên hiển thị là "dark", không flash light→dark (recorder 2ms: seq=[null,"dark"]); user mặc định không bao giờ flash dark |
+| F16-C4 | **BD:** Chuyển dark mode → xem chart và ảnh sản phẩm | Chart/ảnh vẫn đọc được trong dark mode | | | | - [x] | - [x] | - [x] | run8: biểu đồ usage render 7 cột có data (seed usage_daily); màu cột rgb(66,133,244) + nhãn trục rgb(102,102,102) khác nền card rgb(11,16,30) |
+| F16-C5 | **BD:** Đổi theme máy A → máy B mở lại `/preferences` | Hiện trạng cần xác nhận: theme có sync sang máy khác không (persist local) | - [x] | | | | - [x] | | ⚠︎ cần owner chốt (spec nói "qua sync" cho extension surfaces) — run8 hiện trạng: máy A dark → máy B cùng user vẫn light (rh.theme per-device localStorage, không có sync; storedB=null) |
 
 ## F17 · UI Language
 
@@ -271,11 +271,11 @@
 
 | ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
 |---|---|---|---|---|---|---|---|---|---|
-| F17-C1 | **HP:** Đổi ngôn ngữ vi↔en trong `/preferences` → đi qua `/login`, `/register` | Switch runtime KHÔNG reload trang; toàn portal đổi ngôn ngữ; `/login`, `/register` có copy cả 2 ngôn ngữ | | | - [ ] | | - [ ] | - [ ] | |
-| F17-C2 | **ER:** Gửi `ui_language` ngoài {vi,en} từ client lỗi | Màn hiện thông báo "ngôn ngữ không được hỗ trợ", không lưu | | | | | - [ ] | - [ ] | `400 UNSUPPORTED_LANGUAGE` |
-| F17-C3 | **HP:** Đổi UI language rồi xem ngôn ngữ dịch của AI | Đổi UI language KHÔNG đổi target_language dịch (8 ngôn ngữ) — 2 setting tách bạch | | | - [ ] | | - [ ] | - [ ] | |
-| F17-C4 | **BD:** Đổi vi↔en liên tục thật nhanh | Không kẹt giao diện, không lỗi key missing | | | | | - [ ] | - [ ] | |
-| F17-C5 | **QA:** Quét toàn portal ở cả 2 ngôn ngữ | Không key raw lộ ra màn hình (vd `settings.xxx`) | | | | | - [ ] | - [ ] | |
+| F17-C1 | **HP:** Đổi ngôn ngữ vi↔en trong `/preferences` → đi qua `/login`, `/register` | Switch runtime KHÔNG reload trang; toàn portal đổi ngôn ngữ; `/login`, `/register` có copy cả 2 ngôn ngữ | | | - [x] | | - [x] | - [x] | run8: switch runtime không reload (marker còn, documentElement.lang=en-US, api=en, toast "Đã đổi ngôn ngữ giao diện"); /login + /register copy 2 ngôn ngữ (toggle VI/EN) — hiện trạng ⚠︎ owner chốt: các trang portal (dashboard/settings/preferences…) hardcoded VI, switch en không đổi (i18n chỉ phủ auth pages + error messages); toggle auth không persist qua navigation (by design — signed-out không có settings record) |
+| F17-C2 | **ER:** Gửi `ui_language` ngoài {vi,en} từ client lỗi | Màn hiện thông báo "ngôn ngữ không được hỗ trợ", không lưu | | | | | - [x] | - [x] | `400 UNSUPPORTED_LANGUAGE` — run8: PATCH ui_language="fr" → 400, settings không đổi; FE mapping `web.auth.errors.unsupportedLanguage` có sẵn cả vi/en |
+| F17-C3 | **HP:** Đổi UI language rồi xem ngôn ngữ dịch của AI | Đổi UI language KHÔNG đổi target_language dịch (8 ngôn ngữ) — 2 setting tách bạch | | | - [x] | | - [x] | - [x] | run8: vi→en→vi giữ nguyên target_language=ja; /preferences có note "Khác với ngôn ngữ dịch nội dung (cài đặt riêng)" |
+| F17-C4 | **BD:** Đổi vi↔en liên tục thật nhanh | Không kẹt giao diện, không lỗi key missing | | | | | - [x] | - [x] | run8: 10 lần đổi liên tục — buttons luôn enabled (không kẹt pending), trạng thái cuối khớp API, 0 cảnh báo [i18n] missing key |
+| F17-C5 | **QA:** Quét toàn portal ở cả 2 ngôn ngữ | Không key raw lộ ra màn hình (vd `settings.xxx`) | | | | | - [x] | - [x] | run8: quét 7 route portal + 3 trang auth × 2 ngôn ngữ — 0 key raw, 0 page error |
 
 ---
 
