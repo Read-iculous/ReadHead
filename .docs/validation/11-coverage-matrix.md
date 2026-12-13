@@ -90,17 +90,17 @@ Số liệu đếm tự động trên role-cells (`- [x]` / `- [ ]`) — 1 case 
 | 06-portal-account-dashboard | Account + dashboard | 264 / 265 | ✅ đã validate đợt trước |
 | 07-portal-settings-preferences | Settings + preferences (BYOK, privacy) | 288 / 323 | phần API/logic đã tick; 35 cells UI-thuần + 6 gaze → owner |
 | 08-portal-data-pages | Highlights/conversations/quiz | 168 / 179 | ✅ có section Trạng thái riêng (11 cells còn lại UI-thuần) |
-| 09-portal-admin | Admin portal | 108 / 141 | 30/52 case tick tầng BE/API (probe 65/65); REAL BUG #17/#18 đã fix (PR #60 chờ merge) |
-| 10-cross-cutting | Shared states portal + extension | 74 / 208 | 27 case portal-side tick qua 4 probe (50/51 checks); extension/2-máy → owner; 3 finding chờ owner chốt |
+| 09-portal-admin | Admin portal | 108 / 141 | 30/52 case tick tầng BE/API (probe 65/65); REAL BUG #17/#18 đã fix (PR #60 — **đã merge**, main @ `f8140ac`) |
+| 10-cross-cutting | Shared states portal + extension | 84 / 208 | 31 case portal-side tick qua 5 probe (69/69 checks); 3 finding ĐÃ xử lý theo owner-chốt (12/2026) + REAL BUG #19 đã fix; extension/2-máy → owner |
 
-**Probe real-stack đã chạy (tất cả PASS, self-cleaning):** file 08 (`probe-f08a/b`), file 09 (`probe-f09a` 33/33 + `probe-f09b` 32/32), file 10 (`probe-f10a` 23/23, `f10b` 7/7, `f10c` 6/6, `f10d` 14/15 — 1 FAIL là phát hiện hiện trạng F02-C6).
+**Probe real-stack đã chạy (tất cả PASS, self-cleaning):** file 08 (`probe-f08a/b`), file 09 (`probe-f09a` 33/33 + `probe-f09b` 32/32), file 10 (`probe-f10a` 23/23, `f10b` 7/7, `f10c` 6/6, `f10d` 15/15, `f10e` 18/18 — probe mới cho các fix owner-chốt).
 
-**Bugs đã fix trong campaign:** #11–#15 (FE: wizard heal, retry đọc, portal i18n/logout, master-switch, model selector + handoff heal), #16 + ADR-01 dual delivery (BE PR #59 — đã merge), #17 (telemetry poisoned bucket) + #18 (PII phone pattern) (BE PR #60 — **chờ owner merge**).
+**Bugs đã fix trong campaign:** #11–#15 (FE: wizard heal, retry đọc, portal i18n/logout, master-switch, model selector + handoff heal), #16 + ADR-01 dual delivery (BE PR #59 — đã merge), #17 (telemetry poisoned bucket) + #18 (PII phone pattern) (BE PR #60 — **đã merge**, main @ `f8140ac`), #19 (FE: logout portal thiếu Bearer → phiên không được thu hồi phía server — đã fix + probe-f10e xác nhận; phát hiện khi triển khai fix F07-C3).
+
+**Owner đã chốt (12/2026) — 3 finding file 10:** F02-C6 = behavior-detect qua `visibilitychange` (không polling nền); F03-C3/C4 = giữ banner + Thử lại, thêm auto-retry 1 nhịp khi `online`, spec `web-dashboard.md` §6 đã sửa theo; F07-C3 = sid guard trong `tokenStore` (từ chối adopt phiên khác + notice riêng → `/login`).
 
 **Chờ owner:**
 1. Retest extension 5 phút (reload → login portal → "Kết nối với extension" → model Gemini hiện, hết lag) để chốt file 03 handoff + file 09 rows UI.
-2. Merge PR #60 (BE fix #17/#18).
-3. Chốt 3 finding file 10: F02-C6 (idle purge — thêm polling nền?), F03-C3/C4 (auto-retry 2 nhịp hay giữ manual), F07-C3 (tab takeover thành phiên B — chấp nhận hay sửa).
-4. Test extension-side cho file 01/02/03 + các row extension của file 10 (F04/F05/F06/F09) với 2 máy thật.
-5. Email thật qua SMTP (file 09 F04-C6).
+2. Test extension-side cho file 01/02/03 + các row extension của file 10 (F04/F05/F06/F09) với 2 máy thật.
+3. Email thật qua SMTP (file 09 F04-C6).
 
