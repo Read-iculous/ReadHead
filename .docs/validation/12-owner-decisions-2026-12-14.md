@@ -19,10 +19,25 @@ referencing về biên bản này.
 | 9 | F06-C15 | ✅ PASS (không cần sửa) — offline highlight: không mark, không row DB | none (no-queue xác nhận) |
 | 23 | F03-C1 | ✅ PASS live API — token cũ replay trong 30s → cùng pair (TTL redis `ex=30`) | none (grace xác nhận) |
 
-FE commit `578c8b5` (877/877 tests, lint + type-check sạch). **Tranche 2 còn lại:**
-F06-C8 (note 422), F06-C16 (privacy mode), F07-C14 (cooldown 90s), F09-C5 (cap chip),
-F11-C9 (URL normalize), F16-C12 + F17-C5 (cần AI key), file 03 (wizard back, F02-C8,
-F03-C10, F06-C17), file 10 (F03-C8 — N/A với no-queue, F04-C5, F08-C8).
+FE commit `578c8b5` (877/877 tests, lint + type-check sạch).
+
+## Kết quả test batch-2 (14/12, probe `probe-batch2-decisions.mjs` — 12/12 PASS live, AI key thật Gemini 3.1)
+
+| # | Case | Kết quả trên stack thật | Hành động |
+|---|---|---|---|
+| 8 | F06-C8 | ✅ PASS (không cần sửa) — FE clamp 10.000 (`maxLength`), BE không 422; emoji/RTL nguyên vẹn | none |
+| 10 | F06-C16 | ✅ PASS (không cần sửa) — Privacy Mode ON → highlight vẫn lưu (+1 row DB) | none |
+| 13 | F11-C9 | ✅ PASS sau fix — highlight tại `url#section` lưu KHÔNG fragment; reload re-attach | FE fix `pageKey()` |
+| 14 | F16-C12 | ✅ PASS (không cần sửa) — 2 stream giữ lease → quiz 200; stream thứ 3 = 429 | none |
+| 15 | F17-C5 | ✅ PASS (không cần sửa) — Clear giữa stream → hủy + partial assistant LƯU trên BE | none |
+| 18 | F03-C10 | ✅ PASS sau fix — đổi provider sau lỗi: alert xóa, key giữ, focus ô key | FE fix `ByokSection` |
+| 21 | F04-C5 | ✅ PASS (không cần sửa) — offline Send vẫn bấm → preflight banner lỗi rõ, không lưu | none |
+| — | F-MODEL-1 | ✅ E2E live: key thật vào vault → mirror `default_model=gemini-3.1-flash-lite-preview` → chat extension dùng đúng model 3.1 (`model_used` DB) | PR #62 |
+
+Probe dùng tài khoản test `fb2-073124@readhead.test` (giữ lại — có key Gemini thật
+trong vault để chạy lại). **Còn lại (batch-3, không cần AI key):** F07-C14 (cooldown
+90s sau dismiss), F09-C5 (cap 2 chip/24h), file 03 (wizard Back, F02-C8, F06-C17),
+file 10 (F03-C8 — N/A với no-queue, F08-C8).
 
 ## File 01 — Popup
 

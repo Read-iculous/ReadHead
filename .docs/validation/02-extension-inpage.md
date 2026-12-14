@@ -137,7 +137,7 @@
 | F06-C5 | **ER:** Sửa cùng 1 highlight trên máy A và máy B → mở popover trên máy về sau | Khi hệ thống trả `409 SYNC_CONFLICT`, conflict modal chuẩn (ADR-13) hiện: Keep local / Accept cloud | - [ ] | | | | - [ ] | - [ ] | |
 | F06-C6 | **ER:** Xóa highlight từ web portal trên 1 máy → mở popover highlight đó trên máy khác | Khi hệ thống trả `404 HIGHLIGHT_NOT_FOUND` (đã tombstone ở máy khác), highlight remove khỏi trang + toast, không crash | | | | | - [ ] | - [ ] | |
 | F06-C7 | **ER:** Tạo highlight thứ 201 trên cùng 1 trang (đã đủ 200) | Tạo bị từ chối với thông báo lỗi; khi còn gần 200, counter warning hiện | | | | | - [ ] | - [ ] | |
-| F06-C8 | **BD:** Gõ note rất dài (vượt giới hạn BE) vào ô note popover | Khi hệ thống trả `422`, thông báo chỉ đúng vào ô note; note chứa emoji/RTL lưu đúng | | | | | - [ ] | - [ ] | ⚠︎ xác nhận max length note từ BE schema |
+| F06-C8 | **BD:** Gõ note rất dài (vượt giới hạn BE) vào ô note popover | FE clamp tại 10.000 ký tự (`maxLength={10_000}` đúng BE schema) → BE KHÔNG bao giờ 422; emoji/RTL lưu nguyên vẹn. **PASS live 14/12** (probe batch2 T3: gõ 10.007 ký tự → DB nhận 9.999 code points; note "🚀 + العربية" lưu đúng) | | | | | - [x] | - [x] | ✅ quyết định #8 (clamp A) |
 | F06-C9 | **BD:** Xóa trắng ô note trong popover → lưu | Note bị xóa sạch; màu highlight KHÔNG bao giờ bị reset thành rỗng | | | | | - [ ] | - [ ] | |
 | F06-C10 | **BD:** Sau khi SPA sửa nội dung làm đoạn highlight mất khỏi trang → mở popover mark đó | Trạng thái "highlight no longer on page": hiển thị muted, vẫn edit/delete + nút Open page | | | - [ ] | | - [ ] | - [ ] | |
 | F06-C11 | **BD:** Bôi đen đè lên vùng đã có mark cũ → Highlight | Merge không làm hỏng DOM, text gốc không mất | | | | | - [ ] | - [ ] | |
@@ -145,7 +145,7 @@
 | F06-C13 | **BD:** Tạo highlight chứa NUL/ký tự invalid Unicode | Khi hệ thống trả `422`, thông báo rõ; selection vẫn giữ nguyên trên trang | | | | | - [ ] | - [ ] | `error-codes.md` §2.2 |
 | F06-C14 | **NET:** Bấm Highlight liên tục khi hệ thống đang trả lỗi rate limit | Nút disable + đếm ngược, KHÔNG tự retry vòng | | - [ ] | | | - [ ] | - [ ] | |
 | F06-C15 | **SYNC:** Ngắt mạng → bấm Highlight → quan sát toast/hành vi | **No-queue** (§3.4 thắng ADR-07 cho highlights MVP): offline → KHÔNG mark, KHÔNG row DB. **PASS live 14/12** (probe batch1 S4: marks + rows không đổi khi offline). ADR-07 ghi superseded cho highlights | - [x] | | - [x] | | - [x] | | ✅ quyết định #9 |
-| F06-C16 | **UI:** Bật Privacy Mode → tạo highlight mới → nhìn label trên mark/popover | Label trạng thái ephemeral hiện trên highlight mới | | | - [ ] | | - [ ] | | ⚠︎ chốt semantics (privacy mode có lưu highlight không) |
+| F06-C16 | **UI:** Bật Privacy Mode → tạo highlight mới → nhìn label trên mark/popover | Highlight VẪN lưu đầy đủ khi Privacy Mode (explicit action ≠ tracking — quyết định #10). **PASS live 14/12** (probe batch2 T2: privacy ON → tạo highlight → +1 row DB) | | | - [x] | | - [x] | | ✅ quyết định #10 |
 | F06-C17 | **SEC:** Gõ payload `<img onerror=...>` vào ô note → lưu → mở lại popover + danh sách highlight trên web | Payload không execute — hiển thị dạng text thuần ở cả popover và list web | | | | - [ ] | - [ ] | - [ ] | |
 | F06-C18 | **QA:** Tạo 10 highlights nhanh liên tiếp trên 1 trang dài | Mỗi mark đúng vị trí từng selection, không trôi khi layout shift | | | | | - [ ] | - [ ] | |
 
@@ -247,7 +247,7 @@
 | F11-C6 | **ER:** Khi hệ thống degraded (Redis sập) → mở tab URL có hội thoại cũ | Khi hệ thống trả `503 SERVICE_DEGRADED`, banner hiện và chỉ retry khi user bấm | | - [ ] | | | - [ ] | - [ ] | |
 | F11-C7 | **ER:** Giữa cuộc chat, xóa conversation từ web portal → quay lại tab extension thao tác tiếp | Khi hệ thống trả `404 CONVERSATION_NOT_FOUND`: toast + input khóa + về welcome view; partial text read-only | | | | | - [ ] | - [ ] | |
 | F11-C8 | **BD:** Mở 2 tab cùng 1 URL, hỏi ở mỗi tab 1 câu | Mỗi tab session riêng độc lập — hội thoại không merge (BE rule) | - [ ] | | - [ ] | | - [ ] | - [ ] | |
-| F11-C9 | **BD:** Vào lại URL chỉ khác `?utm=x` / fragment | ⚠︎ Chốt có tính cùng URL không (normalization) — hiện trạng cần xác nhận | | | - [ ] | | - [ ] | | |
+| F11-C9 | **BD:** Vào lại URL chỉ khác `?utm=x` / fragment | Fragment KHÔNG phải page identity (`pageKey()` = href bỏ `#…`); query GIỮ NGUYÊN là identity (BE exact-match → `?utm=x` vẫn là trang khác). **PASS live 14/12** (probe batch2 T1: tạo tại `url#section` → DB lưu `url` không fragment; reload → mark re-attach; 21/21 marks = rows DB) | | | - [x] | | - [x] | | ✅ quyết định #13 (FE fix `pageKey`) |
 | F11-C10 | **BD:** Ngắt mạng → mở lại 1 URL có hội thoại cũ | Dùng local index vẫn vào được hội thoại; thông báo bind sẽ hoàn tất khi online — không kẹt | | | | | - [ ] | - [ ] | |
 | F11-C11 | **SYNC:** Bind conversation ở máy B → máy A mở tab cũ | Máy A nhận đúng conversation đã bind — không tạo session trùng | - [ ] | | | | - [ ] | - [ ] | |
 | F11-C12 | **SEC:** Đăng nhập tài khoản khác trên cùng máy → thử mở hội thoại của user trước | Khi hệ thống trả `403/404` anti-enumeration, màn hình chỉ báo không tìm thấy — không phân biệt "có tồn tại" | | | | - [ ] | - [ ] | - [ ] | |
@@ -355,7 +355,7 @@
 | F16-C9 | **BD:** Trước khi submit, tìm mọi chỗ trên màn hình/network xem đáp án đúng có lộ không | `correct_option`/`explanation` không hiển thị ở bất kỳ đâu trên UI trước chấm — không leak qua network response | | | | - [ ] | - [ ] | - [ ] | |
 | F16-C10 | **BD:** Bỏ trống 1 câu trong 5 câu → bấm Submit | UI bắt hoàn thành đủ trước khi cho submit — không dính lỗi thiếu đáp án | | | | | - [ ] | - [ ] | |
 | F16-C11 | **BD:** Gen quiz từ trang rất ngắn/nội dung vô nghĩa | Bị từ chối với thông báo (`UNREPRESENTATIVE_SOURCE`) | | | - [ ] | | - [ ] | - [ ] | |
-| F16-C12 | **BD:** Đang 2 stream → bấm Gen quiz | ⚠︎ Chốt quiz gen có tính vào giới hạn stream không — hiện trạng cần xác nhận | | - [ ] | | | - [ ] | | |
+| F16-C12 | **BD:** Đang 2 stream → bấm Gen quiz | Quiz gen KHÔNG tính vào cap 2 stream (cap riêng). **PASS live 14/12** (probe batch2 T5: giữ 2 stream lease redis → quiz generate 200; stream thứ 3 = 429 `STREAM_CONCURRENCY_EXCEEDED`) | | - [x] | | | - [x] | | | ✅ quyết định #14 |
 | F16-C13 | **SYNC:** Làm quiz xong ở máy A → mở quiz history trên web/máy B | Trạng thái `is_submitted` hiển thị đúng | - [ ] | | | | - [ ] | - [ ] | |
 | F16-C14 | **QA:** Bật auto quiz rồi lướt nhanh trang (không đọc thật) | Không tự gen quiz khi chỉ scroll — cần dwell + tiến độ cuộn | | | | | - [ ] | - [ ] | |
 
@@ -369,7 +369,7 @@
 | F17-C2 | **HP:** Bấm nút danh sách hội thoại của tab | Chỉ hiện các hội thoại gắn với URL trang này — chọn để quay lại (rebind) | | | | | - [ ] | - [ ] | |
 | F17-C3 | **SA:** Tìm rename/delete/bulk wipe trong extension | Không có — các hành động quản lý chỉ ở web portal (audit code để xác nhận FE không có action này) | - [ ] | | - [ ] | | - [ ] | | |
 | F17-C4 | **ER:** Giữa cuộc chat, xóa conversation từ web → thao tác tiếp trong chat | Khi hệ thống trả `404 CONVERSATION_NOT_FOUND`: toast + khóa input + welcome view; partial read-only | | | | | - [ ] | - [ ] | Trùng F11-C7 — regression check |
-| F17-C5 | **BD:** Bấm Clear khi stream đang chạy | ⚠︎ Chốt dừng stream trước hay từ chối Clear — hiện trạng cần xác nhận | | | | | - [ ] | - [ ] | |
+| F17-C5 | **BD:** Bấm Clear khi stream đang chạy | HỦY stream rồi Clear; phần đã render được lưu an toàn trên BE (abort → persist partial). **PASS live 14/12** (probe batch2 T4: stream chạy → Clear giữa stream → messages +2 (user + assistant partial "Chào bạn, tôi là ReadHead…" lưu DB); coordinator clear local-only, không xóa conversation BE) | | | | | - [x] | - [x] | | ✅ quyết định #15 |
 | F17-C6 | **BD:** Bấm Clear 2 lần liên tiếp | 2 session mới lần lượt — không lỗi | | | | | - [ ] | - [ ] | |
 
 ## F18 · Shared error/empty/loading states (in-page)
