@@ -155,6 +155,31 @@ match luồng history-drawer (đã có toast thân thiện từ trước):
   hội thoại mới trên trang hiện tại; prompt + banner vẫn hiển thị.
 - Header thread được gỡ + toast hướng dẫn (cả luồng Retry).
 
+## Quiz history review trong extension — triển khai theo yêu cầu owner (14/12)
+
+**Báo cáo owner:** làm bài kiểm tra, thoát ra, không xem lại được nữa.
+
+**Chẩn đoán:** BE hoàn chỉnh từ trước (BE-22): `GET /quiz` (lịch sử phân trang)
++ `GET /quiz/{id}` (chi tiết kèm marked review: selected/correct/is_correct/
+explanation) + bảng `quiz_records` giữ data vĩnh viễn (quiz thường; Privacy
+Mode là Redis-ephemeral ~30 phút theo thiết kế riêng tư). DB xác nhận quiz
+của owner còn nguyên (5 bài, có điểm). Hai chặn điểm nằm ở FE:
+1. `QuizHistoryList` scope chặt theo trang hiện tại (FE-13) — quiz của trang
+   khác không bao giờ hiện lại.
+2. Row đã nộp KHÔNG bấm được — comment FE lạc hậu ("BE không trả review sau
+   nộp") trong khi BE đã trả đủ từ BE-22.
+
+**Triển khai (FE commit `30d6c06`, +4 tests — 901/901):** bubble + side panel
+dùng chung stack nên một thay đổi phủ cả hai:
+- Toggle phạm vi lịch sử: **"Tất cả"** (mặc định — owner decision 14/12,
+  supersede FE-13 page-only) / **"Trang này"** (giữ nguyên filter FE-13).
+- Row đã nộp mở **marked review** đầy đủ (điểm, đáp án đã chọn, đáp án đúng,
+  giải thích) qua `openReviewFromHistory` — plain set, không đè cache quiz
+  đang làm dở của tab.
+- Row trở nên interactive đầy đủ (role/tabIndex/hover) cho cả 2 loại.
+
+Đường dùng: nút quiz trên HeaderBar → "Xem lịch sử bài kiểm tra" → chọn bài.
+
 ## ⚠️ MISMATCH phát hiện batch-3 — cần owner chốt lại (không phải bug code)
 
 | # gốc | Case | Quyết định owner | Hiện trạng code + bằng chứng live | Khuyến nghị |
