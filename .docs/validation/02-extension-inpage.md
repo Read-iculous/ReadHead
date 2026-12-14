@@ -168,7 +168,7 @@
 | F07-C11 | **ER:** Đọc chậm trên trang có nội dung không đủ để phân tích | Khi hệ thống trả `400 UNREPRESENTATIVE_SOURCE`, không chip hiện | | | | | - [ ] | - [ ] | |
 | F07-C12 | **NET:** Ngắt mạng hoàn toàn → đọc bài dài | Proactive hints tắt hẳn — không chip nào trong suốt phiên offline | | | - [ ] | | - [ ] | - [ ] | |
 | F07-C13 | **SYNC:** Tắt dwell_tracking_enabled từ máy khác → đợi sync về máy đang đọc | Sau pull, không còn đo dwell / không chip | | | | | - [ ] | - [ ] | |
-| F07-C14 | **UI:** Dismiss chip rồi đếm giờ — thử lại ở 89s và 91s | ⚠︎ Chốt cooldown 90s tính từ dismiss hay từ lúc chip hiển thị — hiện trạng cần xác nhận | | | | | - [ ] | - [ ] | |
+| F07-C14 | **UI:** Dismiss chip rồi đếm giờ — thử lại ở 89s và 91s | ⚠︎ Chốt cooldown 90s tính từ dismiss hay từ lúc chip hiển thị — hiện trạng cần xác nhận | | | | | - [x] | - [x] | **PASS live 14/12** (probe batch3-chrome C1: chip hiện sau 28s → Escape dismiss → ở 89s VÀ 91s chip KHÔNG tái hiện) + hiện trạng code: cooldown **5 PHÚT** từ dismiss (`DISMISS_COOLDOWN_MS = 5*60_000`, DwellTracker.ts) + suppress 3 đoạn + `PARAGRAPH_GAP_MS = 90_000` là gap GIỮA 2 hint (không phải cooldown từ dismiss); code+spec `.docs/development/tasks.md` FE-10 khớp nhau. Quyết định #11 "cooldown 90s từ dismiss" MISMATCH → trình owner (khuyến nghị giữ code, #11 superseded) |
 | F07-C15 | **QA:** Đọc 3 bài liên tiếp, kích hoạt gợi ý ở mỗi bài | Counter 3 gợi ý/bài reset theo từng bài — không cộng dồn | | | | | - [ ] | - [ ] | |
 
 ## F08 · Hint chips — Gaze (camera, local ONNX)
@@ -202,7 +202,7 @@
 | F09-C2 | **HP:** Đọc các bài cùng domain để chip xuất hiện lần 3 trong 24h | Chip thứ 3 không hiện (cap 2 chip/domain/24h) | | | | | - [ ] | - [ ] | |
 | F09-C3 | **HP:** Bấm dismiss trên insight chip | Chip biến mất; dismiss chỉ ghi 1 lần — lỗi hệ thống không báo lại user | | | | | - [ ] | - [ ] | |
 | F09-C4 | **BD:** Khi 1 insight chip đang mở, revoke personalization consent trên web portal | Chip đang mở biến mất / không sinh chip mới | | | - [ ] | - [ ] | - [ ] | - [ ] | |
-| F09-C5 | **BD:** Đổi múi giờ máy để "qua ngày mới" → đọc tiếp domain đã hết cap | ⚠︎ Chốt cap 24h tính theo server hay theo máy — hiện trạng cần xác nhận | | | - [ ] | | - [ ] | | |
+| F09-C5 | **BD:** Đổi múi giờ máy để "qua ngày mới" → đọc tiếp domain đã hết cap | ⚠︎ Chốt cap 24h tính theo server hay theo máy — hiện trạng cần xác nhận | | | - [x] | | - [x] | | **PASS live 14/12** (probe batch3-api A4: Redis `insight_cap:{uid}:{domain}` INCR + EXPIRE 86400s **trượt từ lần đầu** (TTL=86400s đo được), n=[1,2,2] — 2 insight đầu có, lần 3 mất; đổi giờ máy KHÔNG ảnh hưởng vì TTL server-side rolling). Quyết định #12 "cap theo local midnight" MISMATCH → trình owner |
 | F09-C6 | **NET:** Ngắt mạng → đọc bài dài | Không sinh insight chip | | | | | - [ ] | - [ ] | |
 | F09-C7 | **SYNC:** Dismiss chip ở máy A → máy B đọc cùng domain trong 24h | Máy B không hiện lại chip cùng domain | - [ ] | | | | - [ ] | - [ ] | |
 | F09-C8 | **QA:** Consent để OFF mặc định → đọc liên tục 30 phút | Không một insight chip nào trong toàn bộ phiên | | | | | - [ ] | - [ ] | |

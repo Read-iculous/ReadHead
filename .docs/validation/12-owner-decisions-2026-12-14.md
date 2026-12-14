@@ -39,6 +39,88 @@ trong vault để chạy lại). **Còn lại (batch-3, không cần AI key):** 
 90s sau dismiss), F09-C5 (cap 2 chip/24h), file 03 (wizard Back, F02-C8, F06-C17),
 file 10 (F03-C8 — N/A với no-queue, F08-C8).
 
+## Kết quả test batch-3 — phần API (14/12, probe `probe-batch3-api.mjs` — 8/8 PASS live)
+
+| # | Case | Kết quả trên stack thật | Hành động |
+|---|---|---|---|
+| — | F03-C6 | ✅ PASS (không cần sửa) — logout phiên A → A 401 + refresh 401; phiên B (extension) vẫn sống 200 | none |
+| — | F03-C7 | ✅ PASS (không cần sửa) — client-abort giữa stream → partial assistant LƯU (~1.5k ký tự) + lease nhả ngay (bind + stream 2 = 200, không 429) | none |
+| — | F03-C8 | ✅ PASS (không cần sửa) — admin suspend giữa stream → error `USER_SUSPENDED` ngay tại mốc (+3.0s), 0 token sau (per-chunk revocation) | none |
+| — | F09-C5 (file 02) | ✅ PASS (không cần sửa) — cap 2 insight/domain: Redis `insight_cap:{uid}:{domain}` INCR + TTL 86400s **trượt từ lần đầu**; lần 3 mất insight | ⚠ MISMATCH #12 — xem bảng dưới |
+| — | F09-C1 (file 07) | ✅ PASS API — `auto_quiz_enabled` default `false` (DB) + PATCH bật được qua settings (bật tạm để Chrome probe verify hành vi gen) | none |
+| — | F04-C7 (BE) | ✅ PASS (không cần sửa) — prompt ~2200 UTF-8 bytes → HTTP 422 `VALIDATION_ERROR field=user_prompt` (giới hạn BE là 2000 **BYTE**, tiếng Việt 2 bytes/ký tự) | ⚠ ghi chú FE slice theo chars |
+
+## Kết quả test batch-3 — Chrome (14/12, probe `probe-batch3-chrome.mjs` — 11/11 PASS live, Playwright + dist-extension)
+
+| # | Case | Kết quả trên stack thật | Hành động |
+|---|---|---|---|
+| — | F07-C14 | ✅ PASS live (C1) — chip dwell hiện sau 28s → dismiss (Escape) → ở 89s VÀ 91s KHÔNG tái hiện | ⚠ MISMATCH #11 — cooldown thật là 5 phút từ dismiss |
+| — | F04-C1 | ✅ PASS (không cần sửa) — offline đang soạn → nháp nguyên + autosave vẫn chạy ngầm | none |
+| — | F04-C3 | ✅ PASS (không cần sửa) — online lại → KHÔNG auto-send (0 POST `/ai/stream`, 0 conversation) | none |
+| — | F04-C6 | ✅ PASS (không cần sửa) — 2 tab 2 nháp → chuyển A↔B không trộn | none |
+| — | F04-C7 | ✅ PASS **SAU FIX** (C5) — BE 422 BYTE-limit rõ ràng + composer GIỮ nguyên + 0 message lưu | **BUG mới F04-C7** — xem dưới |
+| — | F09-C1 (file 07) | ✅ PASS live (C8) — auto-quiz TỰ gen đúng 1 lần/bài (dwell 48s + 6000 từ + scroll đáy); reload đủ điều kiện lần 2 → KHÔNG gen thêm | none |
+| — | F09-C2 | ✅ PASS (không cần sửa) — 30 nav nhanh <10s: 0 row, 0 toast, bỏ qua êm theo ngưỡng | none |
+| — | F09-C3 | ✅ PASS (không cần sửa) — 8 trang chậm liên tục → đúng 8 row unique, SW sống nguyên 120s stress | none |
+| — | F09-C6 | ✅ PASS (không cần sửa) — payload `/reading/history` CHỈ `page_title,page_url,reading_time_seconds` | none |
+| — | F04-C8 | ✅ PASS (không cần sửa) — blacklist → overlay fail-closed KHÔNG mount, draft còn; gỡ → mount lại + chip quay lại + draft nguyên | none |
+| — | F04-C2 | ✅ PASS (không cần sửa) — đóng tab có nháp → mở lại cùng URL → draft khôi phục | none |
+
+## Bug mới phát hiện batch-3 — F04-C7 (composer mất nháp trước khi biết stream start)
+
+**Hiện tượng (probe C5, chạy 3 lần tái hiện):** gửi prompt vượt giới hạn BE
+(2000 UTF-8 **BYTE** — tiếng Việt ~2 bytes/ký tự nên ~1500 ký tự là vượt) →
+BE trả 422 `VALIDATION_ERROR field=user_prompt` đúng luật, NHƯNG ô soạn bị
+XÓA SẠCH và nháp persistent đã bị `deleteDraft` — prompt mất hoàn toàn
+(không message, không draft).
+
+**Root cause:** `PromptInputBox.submit()` gọi `onSubmit(text)` rồi
+`setDraft("")` + `deleteDraft(pageUrl)` NGAY LẬP TỨC, trước khi biết turn có
+start. Mọi path "không gửi được" đều mất nháp: preflight block (sensitive /
+offline / blacklist), master OFF, BE 422, busy (429). Lỗi còn phá luôn
+FE-16 "Edit & Remove" (edit range trỏ vào composer đã rỗng).
+
+**Fix đã apply 14/12:**
+- `streamRunner.runTurn` giờ trả `boolean` — true CHỈ khi stream chấp nhận
+  (event `start` từ BE); false cho master-off / preflight-block / handshake-error.
+- `PromptInputBox.submit`: chỉ `setDraft("")` + `deleteDraft` khi `onSubmit`
+  resolve true — turn bị chặn giữ nguyên composer + nháp để user sửa và gửi lại.
+- `SidePanelApp.handleSubmit` trả kết quả `runTurn` cho composer.
+
+**Verify:** +6 unit tests (3 return-contract `streamRunner.test.ts`, 3
+draft-consumption `PromptInputBox.test.tsx` mới) — **892/892 PASS, lint +
+type-check sạch**; live probe C5 sau fix: `422=true composerLen=1680
+convRows=0`. dist-extension đã rebuild.
+
+## 2 insight thiết kế ghi nhận từ batch-3 (không phải bug)
+
+1. **Settings không lan real-time tới extension**: sync engine chỉ pull lúc
+   boot (`initSyncEngine` chỉ mount ở SidePanelApp → `runLeaderCycle` chạy
+   boot + online/offline). Thay đổi settings từ portal/API chỉ tới extension
+   khi sidepanel boot lại hoặc online-event. Probe dùng helper reload-sidepanel
+   để force pull. Owner có thể muốn periodic pull dài hạn — hiện trạng không
+   vi phạm acceptance nào.
+2. **Dwell là per-paragraph** (`DwellTracker.setActiveParagraph` reset
+   `dwellSeconds=0` khi đổi đoạn) + auto-quiz evaluate chỉ chạy trên
+   scroll-event + boot. Người đọc cuộn nhanh qua nhiều đoạn ngắn có thể khó
+   đạt dwell ≥45s trên MỘT đoạn — đúng thiết kế FE-10/FE-36 (chống gợi ý ở
+   đoạn chưa đọc kỹ), ghi lại để làm rõ khi cần.
+
+## ⚠️ MISMATCH phát hiện batch-3 — cần owner chốt lại (không phải bug code)
+
+| # gốc | Case | Quyết định owner | Hiện trạng code + bằng chứng live | Khuyến nghị |
+|---|---|---|---|---|
+| 11 | F07-C14 | Cooldown 90s chip dwell tính từ lúc DISMISS | **Xác nhận live (C1):** dismiss → 89s/91s chip không tái hiện + `DISMISS_COOLDOWN_MS = 5*60_000` — cooldown **5 phút từ dismiss**; `PARAGRAPH_GAP_MS = 90_000` là gap GIỮA 2 hint liên tiếp; + suppress 3 đoạn sau dismiss (DwellTracker.ts). Code khớp spec `.docs/development/tasks.md` FE-10 | Giữ code (5 phút từ dismiss); đánh dấu quyết định #11 superseded |
+| 12 | F09-C5 (file 02) | Cap 2 chip/domain/24h theo GIỜ MÁY (local midnight) | Redis `insight_cap:{uid}:{domain}` TTL=86400s **trượt từ lần đầu** (probe A4: n=[1,2,2], TTL=86400s đo được) — server-side rolling 24h, đổi giờ máy không ảnh hưởng | Giữ code (rolling TTL); đánh dấu quyết định #12 superseded |
+| — | F04-C4 | (kỳ vọng case) nháp vẫn chờ qua logout/login lại | Logout gọi `purgeLocalSessionData` → XÓA toàn bộ draft (`readhead_draft.<hash>`) — thiết kế chống leak account A/B, FR-ACC-04; KHÔNG có tự gửi (an toàn) | Owner chọn: gạch case, hoặc chốt giữ draft qua logout (cần thêm design) |
+| — | F09-C4 (file 10) | Đọc trước login được giữ chờ, sau login xuất hiện | signed-out finalize BỎ record tĩnh (no-queue ADR-07) — không hold-until-login | Owner chọn: gạch case, hoặc chốt thêm hold pre-login |
+| — | F09-C5 (file 10) | Đọc lúc offline xuất hiện trong lịch sử sau khi có mạng | offline finalize DROP tĩnh (no-queue ADR-07, nhất quán F06-C15) | Owner chọn: gạch case, hoặc chốt thêm offline queue |
+| — | F04-C10 | Cả portal + extension cùng 1 trạng thái offline | portal KHÔNG có offline indicator (`networkMonitor` chỉ mount ở extension sidepanel) — gap thiết kế | Owner chọn: chấp nhận gap (portal read-only) hoặc bổ sung indicator |
+
+Ghi chú thêm: F02-C6 — flag "polling nền" đã superseded bởi behavior-detect
+(`visibilitychange → visible → refreshUser()`, owner-chốt batch-1); không có
+khối lượng nền nào chạy khi tab ẩn.
+
 ## File 01 — Popup
 
 | # | Case | Quyết định |
