@@ -186,6 +186,16 @@ FE-13 làm mặc định, gỡ toggle "Tất cả"); lịch sử TỔNG HỢP th
 nằm ở **web portal** (`/quiz`). Giữ nguyên giá trị cốt lõi: row đã nộp mở
 marked review (FE commit `119a2d6`, trên nền `30d6c06`).
 
+**Follow-up cùng ngày (FE commit `11cbc83`, +2 tests — 902/902):** báo cáo
+owner "thoát mục bài kiểm tra thì phải về lịch sử chứ sao về conversation".
+Root cause: nút thoát duy nhất ở màn review là **"Về trò chuyện"** (onClose)
+và "Quay lại" ở preview cũng đóng cả mục; danh sách lịch sử chỉ render ở
+trạng thái idle → từ màn graded KHÔNG có đường về lịch sử. Fix: nút thoát
+review → **"Về lịch sử"** (reset + mở ngay danh sách lịch sử, ở lại trong
+mục quiz); "Quay lại" preview → chỉ `closePreview` (card còn mở); sửa luôn
+bug ngầm `closePreview` để lại trạng thái graded + result null → card
+render trắng. Nút X trên header vẫn là đường đóng về chat.
+
 ## ⚠️ MISMATCH phát hiện batch-3 — cần owner chốt lại (không phải bug code)
 
 | # gốc | Case | Quyết định owner | Hiện trạng code + bằng chứng live | Khuyến nghị |
