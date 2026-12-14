@@ -180,6 +180,12 @@ dùng chung stack nên một thay đổi phủ cả hai:
 
 Đường dùng: nút quiz trên HeaderBar → "Xem lịch sử bài kiểm tra" → chọn bài.
 
+**⚖️ Owner ruling 14/12 (CUỐI CÙNG, supersede mức "Tất cả" cùng ngày):**
+lịch sử quiz ở panel/bubble = **CHỈ của trang hiện tại** (khôi phục filter
+FE-13 làm mặc định, gỡ toggle "Tất cả"); lịch sử TỔNG HỢP theo tài khoản
+nằm ở **web portal** (`/quiz`). Giữ nguyên giá trị cốt lõi: row đã nộp mở
+marked review (FE commit `119a2d6`, trên nền `30d6c06`).
+
 ## ⚠️ MISMATCH phát hiện batch-3 — cần owner chốt lại (không phải bug code)
 
 | # gốc | Case | Quyết định owner | Hiện trạng code + bằng chứng live | Khuyến nghị |
