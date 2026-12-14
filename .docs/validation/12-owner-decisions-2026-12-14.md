@@ -121,6 +121,30 @@ Ghi chú thêm: F02-C6 — flag "polling nền" đã superseded bởi behavior-d
 (`visibilitychange → visible → refreshUser()`, owner-chốt batch-1); không có
 khối lượng nền nào chạy khi tab ẩn.
 
+### ✅ KẾT QUẢ CHỐT LẦN 2 (14/12, sau batch-3)
+
+Owner **ACCEPT ALL 6 mismatch theo khuyến nghị** với điều kiện "đúng theo docs
+gốc FE/BE" — điều kiện đã xác minh từng mục trước khi trình:
+
+| # | Quyết định chốt | Căn cứ docs gốc |
+|---|---|---|
+| 11 | Giữ code (5 phút từ dismiss), #11 superseded | `tasks.md` FE-10: *"5-min domain cooldown + 90s inter-hint gap"* |
+| 12 | Giữ code (Redis TTL rolling 24h), #12 superseded | FE-10: cap *"2/day/domain is BE-owned"* |
+| F04-C4 | Gạch case — giữ purge nháp khi logout | FR-ACC-04 (chống leak account A/B) |
+| F09-C4 | Gạch case — giữ no-queue pre-login | `extension-surfaces.md` §3.4 + precedent batch-1 #9 (F06-C15) |
+| F09-C5 | Gạch case — giữ no-queue offline | §3.4, nhất quán F06-C15/F09-C4 |
+| F04-C10 | Chấp nhận gap — portal read-only, không indicator | Thiết kế hiện hành (`networkMonitor` chỉ mount ở extension) |
+
+Kèm theo owner duyệt cùng phiên:
+- **F02-C6 (file 08)**: giữ hiện trạng sau FIX #7 (row biến mất + toast) —
+  phần verify live còn, gộp batch 2-profile.
+- **F04-C11 (file 08)**: test tombstone với 2 Chrome profile trong batch tới.
+- **Batch 2-profile** (F05/F06 chọn lọc + F02-C6 + F04-C11 + Lighthouse
+  `/highlights`): đã duyệt scope, chờ xếp lịch.
+- **Housekeeping**: reload extension (dist mới chứa fix F04-C7); đổi mật khẩu
+  account test `fb2-073124@...` + xóa `$env:TEMP\fb2-creds.txt`; xóa account
+  test `b3-victim-*`/`b3-admin-*` khỏi DB khi dọn.
+
 ## File 01 — Popup
 
 | # | Case | Quyết định |
