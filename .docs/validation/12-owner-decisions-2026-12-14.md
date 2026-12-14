@@ -135,6 +135,26 @@ hoạt động ở session đó nhưng trạng thái không "dính"; các turn s
 Owner cần reload extension (dist đã rebuild). Turn mới phải badge
 `gemini-3.1-flash-lite-preview`.
 
+## TAB_CONTEXT_MISMATCH — không phải bug, nhưng đã sửa UX (14/12, owner report)
+
+**Hiện tượng:** owner nhắn tin vào thread cũ và thấy banner thô
+*"Page URL does not match the conversation / Mã: TAB_CONTEXT_MISMATCH"*.
+
+**Chẩn đoán:** cơ chế BẢO VỆ theo thiết kế — mỗi hội thoại bị khóa vĩnh viễn
+với URL của trang nơi nó bắt đầu (`ai_service.py:167`; DB xác nhận owner có
+2 hội thoại Wikipedia cách nhau 19s: `Trang_Chính` 03:14:38 và `IShowSpeed`
+03:14:19 → nhắn nhầm thread của trang khác). Mục đích: grounding/context
+không bao giờ lẫn giữa 2 trang. Refresh trang KHÔNG giải quyết — đường đúng:
+bắt đầu hội thoại mới, hoặc quay lại trang gốc của thread.
+
+**UX gap đã sửa (FE commit `654d746`, +1 test — 897/897):** luồng stream giờ
+match luồng history-drawer (đã có toast thân thiện từ trước):
+- Banner được viết lại: *"Hội thoại này thuộc về một trang khác — hãy bắt đầu
+  hội thoại mới trên trang này."*
+- Thread lạ tự gỡ khỏi tab (conversationId → null) — tin nhắn KẾ TIẾP tạo
+  hội thoại mới trên trang hiện tại; prompt + banner vẫn hiển thị.
+- Header thread được gỡ + toast hướng dẫn (cả luồng Retry).
+
 ## ⚠️ MISMATCH phát hiện batch-3 — cần owner chốt lại (không phải bug code)
 
 | # gốc | Case | Quyết định owner | Hiện trạng code + bằng chứng live | Khuyến nghị |
