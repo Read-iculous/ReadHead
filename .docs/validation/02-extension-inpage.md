@@ -37,11 +37,11 @@
 | F01-C3 | **HP:** Trên web portal thêm domain đang mở vào blacklist → quay lại tab đó ngay không refresh | Bubble/chip/popover/toast trên tab biến mất **ngay lập tức** — re-evaluate không chờ navigation | | | - [ ] | | - [ ] | - [ ] | |
 | F01-C4 | **ER:** Trên trang bị chặn, tìm mọi chỗ trên màn hình để tiếp tục dùng ReadHead | Không có nút/inline override nào hiện (khác trường hợp dữ liệu nhạy cảm có nút Override) — màn hình giữ trạng thái blocked | | | | - [ ] | - [ ] | - [ ] | `error-codes.md` §2.4 |
 | F01-C5 | **BD:** Vào lần lượt các sub-domain của domain có wildcard `*.bank.com` (`a.bank.com`, `x.y.bank.com`) và 1 domain cùng tên cấu hình không wildcard | Mọi sub-domain đều bị chặn; domain không wildcard chỉ match exact — không bị lây sang nhau | | | | - [ ] | - [ ] | - [ ] | |
-| F01-C6 | **BD:** Vào 4 biến thể cùng domain: có port (`localhost:3000`), http vs https, có/không `www.` | Gate match nhất quán theo quy tắc đã định trên cả 4 biến thể — không biến thể lọt bất thường | | | | - [ ] | - [ ] | - [ ] | ⚠︎ spec chưa định nghĩa normalization — chốt |
+| F01-C6 | **BD:** Vào 4 biến thể cùng domain: có port (`localhost:3000`), http vs https, có/không `www.` | Gate match nhất quán: so hostname thuần — lowercase, strip `www.`, bỏ scheme+port (fix `stripHostVariants` cả 2 phía). **PASS live 14/12** (probe batch1 S1: blacklist `example.org` chặn cả www; +6 unit tests port/www) | | | | - [x] | - [x] | - [x] | ✅ quyết định #4 |
 | F01-C7 | **BD:** Blacklist đã đủ 100 mục trên web portal → bấm thêm mục thứ 101 | Thêm bị từ chối với thông báo rõ ràng trên portal; gate trên extension không đổi | | | - [ ] | | - [ ] | - [ ] | Giới hạn §4.3 |
 | F01-C8 | **BD:** Xóa domain khỏi blacklist trên web portal trong khi tab trang đó đang mở | Surfaces **quay lại ngay** trên tab đó, không cần reload | | | - [ ] | | - [ ] | - [ ] | |
 | F01-C9 | **SYNC:** Máy A thêm domain vào blacklist → máy B (cùng account) mở trang đó sau sync | Máy B áp dụng gate ngay — surfaces ẩn đúng trên B | - [ ] | | | | - [ ] | - [ ] | |
-| F01-C10 | **NET:** Ngắt mạng → vào 1 trang trong blacklist khi extension không tải được settings | ⚠︎ Hành vi gate offline: dùng cache cuối hay chặn? Mặc định đề xuất fail-safe dùng cache — hiện trạng cần xác nhận | | | | - [ ] | - [ ] | | |
+| F01-C10 | **NET:** Ngắt mạng → vào 1 trang trong blacklist khi extension không tải được settings | **Fail-CLOSED**: cache-first; KHÔNG có cache (chưa sync/lỗi storage) → KHÔNG chạy gì (content script + badge + reading-recorder đồng bộ). **PASS live 14/12** (probe batch1 S2: xóa cache → zero surface; sync lại → mở) | | | | - [x] | - [x] | | ✅ quyết định #5 |
 | F01-C11 | **UI:** Đổi ngôn ngữ vi↔en + dark mode trên web portal → mở chat surface trên trang blocked | Thông báo blocked hiển thị đúng cả 2 ngôn ngữ và cả 2 mode | | | - [ ] | | - [ ] | - [ ] | |
 | F01-C12 | **SEC:** Thử các biến thể lách gate: subdomain trá hình (`evil.bank.com.evil.io`), IDN homograph, viết hoa domain | Không biến thể nào lọt qua wildcard sai — surfaces vẫn bị chặn đúng như domain gốc | | | | - [ ] | - [ ] | - [ ] | SEC bắt buộc |
 | F01-C13 | **QA:** Trên trang blacklist, gạt master switch TẮT→BẬT từ popup → nhìn trang | Vẫn blocked — không nhấp nháy surface hiện lên rồi ẩn | | | | | - [ ] | - [ ] | |
@@ -72,7 +72,7 @@
 | F03-C1 | **HP:** Update/reload extension (chrome://extensions) khi trang đang mở → nhìn tab | Banner *"ReadHead was updated — reload this page"* xuất hiện; không crash, không treo | | | | | - [ ] | - [ ] | |
 | F03-C2 | **HP:** Đang bật kiểu chữ re-render (bionic/OpenDyslexic) → update extension → nhìn trang | Text gốc được phục hồi sạch trước khi inject mới — không double-bold, nút undo vẫn hoạt động | - [ ] | | | | - [ ] | - [ ] | §10.2 |
 | F03-C3 | **HP:** Gõ dở câu hỏi → update extension → mở lại chat surface | Bản nháp còn nguyên trong composer như trước khi update | | | - [ ] | | - [ ] | - [ ] | |
-| F03-C4 | **BD:** Có highlight `<mark>` trên trang lúc update → reload trang + extension → mở popover | ⚠︎ Mark mồ côi được re-attach hay hiện muted? Chốt theo FE-19 behavior — hiện trạng cần xác nhận | | | - [ ] | | - [ ] | | |
+| F03-C4 | **BD:** Có highlight `<mark>` trên trang lúc update → reload trang + extension → mở popover | Mark mồ côi được re-attach khi text còn khớp (FE-19 reactivate). **PASS live 14/12** (probe batch1 S5: reload → mark quay lại, không cần sửa code) | | | - [x] | - [x] | - [x] | | ✅ quyết định #6 |
 | F03-C5 | **BD:** Update extension giữa lúc stream đang chạy → reload page → mở chat surface | Stream chết không cứu được; partial text + draft giữ read-only, có nút retry thủ công | | | | | - [ ] | - [ ] | |
 | F03-C6 | **NET:** Ngắt mạng → update extension → nhìn banner trên tab | Banner vẫn hiện; không báo lỗi mạng, không thao tác gửi gì ra ngoài | | | | | - [ ] | - [ ] | |
 | F03-C7 | **SEC:** Update extension làm thay đổi quyền → thao tác từ tab gắn context cũ | Không chấp nhận handoff từ context chết — surfaces yêu cầu reload đúng, không nhận trạng thái cũ | | | | - [ ] | - [ ] | | |
@@ -98,7 +98,7 @@
 | F04-C12 | **NET:** Ngắt mạng → bôi đen → lần lượt bấm Highlight và Explain | Highlight hiện toast lỗi offline; Explain không gửi — cả hai thông báo offline rõ ràng | | | - [ ] | | - [ ] | - [ ] | |
 | F04-C13 | **SEC:** Bôi đen trên trang có script riêng của trang chủ; style trang cố tình phá vùng bubble | Bubble nằm trong Shadow DOM closed — trang không đọc/can thiệp được DOM bubble, style host không phá bubble (ADR-03) | - [ ] | | | - [ ] | - [ ] | - [ ] | |
 | F04-C14 | **UI:** Mở bubble bằng bôi đen → điều hướng SPA đổi URL | Bubble tự dismiss | | | | | - [ ] | - [ ] | |
-| F04-C15 | **UI:** Mở bubble → cuộn trang cho selection trôi khỏi màn hình | ⚠︎ Bubble theo anchor hay ẩn? Chốt + test — hiện trạng cần xác nhận | | | - [ ] | | - [ ] | | |
+| F04-C15 | **UI:** Mở bubble → cuộn trang cho selection trôi khỏi màn hình | Menu ẦN ngay khi cuộn (scroll capture+passive → dismiss; hết ghost menu fixed-position đè nội dung). **PASS live 14/12** (probe batch1 S6 — cần fix code; scrollY 0→400, chip biến mất) | | | - [x] | - [x] | - [x] | | ✅ quyết định #7 |
 | F04-C16 | **QA:** Bôi đen trên 5 trang mẫu khác nhau (blog, docs, forum, news, trang tiếng Việt) | Bubble luôn hiện đúng vị trí gần selection trên mọi trang | | | | | - [ ] | - [ ] | |
 
 ## F05 · Toast kết quả nút nhanh (Explain / Summarize / Translate)
@@ -144,7 +144,7 @@
 | F06-C12 | **BD:** Bôi đen hoàn toàn trong vùng đã được mark toàn phần | Hành vi hợp lý — không mark lồng vô hạn | | | | | - [ ] | - [ ] | |
 | F06-C13 | **BD:** Tạo highlight chứa NUL/ký tự invalid Unicode | Khi hệ thống trả `422`, thông báo rõ; selection vẫn giữ nguyên trên trang | | | | | - [ ] | - [ ] | `error-codes.md` §2.2 |
 | F06-C14 | **NET:** Bấm Highlight liên tục khi hệ thống đang trả lỗi rate limit | Nút disable + đếm ngược, KHÔNG tự retry vòng | | - [ ] | | | - [ ] | - [ ] | |
-| F06-C15 | **SYNC:** Ngắt mạng → bấm Highlight → quan sát toast/hành vi | ⚠︎ Offline-capable hay không? ADR-07 (outbox) mâu thuẫn với "offline → toast, KHÔNG queue" §3.4 — chốt một trong hai | - [ ] | | - [ ] | | - [ ] | | Mâu thuẫn spec nội tại — cần owner quyết |
+| F06-C15 | **SYNC:** Ngắt mạng → bấm Highlight → quan sát toast/hành vi | **No-queue** (§3.4 thắng ADR-07 cho highlights MVP): offline → KHÔNG mark, KHÔNG row DB. **PASS live 14/12** (probe batch1 S4: marks + rows không đổi khi offline). ADR-07 ghi superseded cho highlights | - [x] | | - [x] | | - [x] | | ✅ quyết định #9 |
 | F06-C16 | **UI:** Bật Privacy Mode → tạo highlight mới → nhìn label trên mark/popover | Label trạng thái ephemeral hiện trên highlight mới | | | - [ ] | | - [ ] | | ⚠︎ chốt semantics (privacy mode có lưu highlight không) |
 | F06-C17 | **SEC:** Gõ payload `<img onerror=...>` vào ô note → lưu → mở lại popover + danh sách highlight trên web | Payload không execute — hiển thị dạng text thuần ở cả popover và list web | | | | - [ ] | - [ ] | - [ ] | |
 | F06-C18 | **QA:** Tạo 10 highlights nhanh liên tiếp trên 1 trang dài | Mỗi mark đúng vị trí từng selection, không trôi khi layout shift | | | | | - [ ] | - [ ] | |

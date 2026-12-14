@@ -5,6 +5,25 @@ Các quyết định này là cơ sở để batch-test extension trên Chrome t
 và sửa code chỗ hiện trạng lệch quyết định. Khi tick từng case trong checklist, ghi
 referencing về biên bản này.
 
+## Kết quả test batch-1 (14/12, probe `probe-batch1-decisions.mjs` — 9/9 PASS live)
+
+| # | Case | Kết quả trên stack thật | Hành động |
+|---|---|---|---|
+| 1 | F01-C5 | ✅ PASS (không cần sửa) — master OFF → mark biến mất, ON → quay lại | none |
+| 2 | F03-C3 | ✅ implement + unit test (live không tái hiện được build-thiếu-env) | FE fix `isPortalConfigured` |
+| 3 | F03-C7 | ✅ PASS sau fix — popup FOCUS tab portal cũ (1 tab trước = 1 tab sau) | FE fix `openPortal` |
+| 4 | F01-C6 | ✅ PASS sau fix — blacklist `example.org` chặn cả `www.` (trước đó lọt) | FE fix `stripHostVariants` |
+| 5 | F01-C10 | ✅ PASS sau fix — không có cache → zero surfaces (trước đó fail-OPEN ❌) | FE fix fail-closed ×3 chỗ |
+| 6 | F03-C4 | ✅ PASS (không cần sửa) — reload → mark re-attach | none |
+| 7 | F04-C15 | ✅ PASS sau fix — scroll → menu ẩn (trước đó menu thành ghost đè nội dung) | FE fix scroll listener |
+| 9 | F06-C15 | ✅ PASS (không cần sửa) — offline highlight: không mark, không row DB | none (no-queue xác nhận) |
+| 23 | F03-C1 | ✅ PASS live API — token cũ replay trong 30s → cùng pair (TTL redis `ex=30`) | none (grace xác nhận) |
+
+FE commit `578c8b5` (877/877 tests, lint + type-check sạch). **Tranche 2 còn lại:**
+F06-C8 (note 422), F06-C16 (privacy mode), F07-C14 (cooldown 90s), F09-C5 (cap chip),
+F11-C9 (URL normalize), F16-C12 + F17-C5 (cần AI key), file 03 (wizard back, F02-C8,
+F03-C10, F06-C17), file 10 (F03-C8 — N/A với no-queue, F04-C5, F08-C8).
+
 ## File 01 — Popup
 
 | # | Case | Quyết định |

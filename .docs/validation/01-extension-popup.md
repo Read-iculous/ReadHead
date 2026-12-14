@@ -35,7 +35,7 @@
 | F01-C2 | **HP:** Đang có AI trả lời dở trong khung chat → gạt TẮT → gạt BẬT lại | Câu trả lời dở dừng hẳn; sau khi BẬT lại, KHÔNG tự tiếp tục hay tự gửi lại — user phải bấm lại từ đầu | | | - [ ] | | - [ ] | - [ ] | Không bao giờ tự gửi lại yêu cầu AI |
 | F01-C3 | **HP:** Đang bật kiểu chữ re-render (bionic/dyslexia) trên trang → gạt TẮT | Chữ trang phục hồi nguyên bản ngay — không còn chữ đậm bionic, không còn chữ to nhảy đoạn | | | | | - [ ] | - [ ] | ADR-10 |
 | F01-C4 | **BD:** Gạt TẮT→BẬT liên tục 10 lần trong ~3 giây | Surfaces không bị gắn chồng 2 lớp, trang không giật lag, không tích tụ rác trên màn hình | | | | | - [ ] | - [ ] | |
-| F01-C5 | **BD:** Vừa bấm Highlight trên trang (đoạn chữ vừa đổi màu) → gạt TẮT ngay | ⚠︎ Đoạn highlight còn giữ màu hay biến mất? Hành vi phải nhất quán với quy tắc đã chốt — hiện trạng cần xác nhận | | | | | - [ ] | - [ ] | ⚠︎ cần owner chốt |
+| F01-C5 | **BD:** Vừa bấm Highlight trên trang (đoạn chữ vừa đổi màu) → gạt TẮT ngay | Mark biến mắt khỏi trang (TẮT = sạch trang); data vẫn trên BE — bật lại + reload → màu quay lại. **PASS live 14/12** (probe batch1 S3: marks 1→0→1) | ✅ | | | - [x] | - [x] | | ✅ quyết định #1 |
 | F01-C6 | **BD:** Đang gõ dở câu hỏi trong khung chat → gạt TẮT → gạt BẬT lại | Bản nháp vẫn còn nguyên trong ô soạn thảo như trước khi tắt | | | - [ ] | | - [ ] | - [ ] | Draft là của từng máy |
 | F01-C7 | **NET:** Ngắt mạng → gạt TẮT trên trang đang mở | Surfaces vẫn tháo sạch; không hiện lỗi mạng lạ khi tắt | | | | | - [ ] | - [ ] | |
 | F01-C8 | **SEC/UI:** Gạt TẮT trên trang có CSP nghiêm ngặt (vd trang ngân hàng) | Tắt sạch không văng lỗi ra console, không vỡ layout trang | | | | - [ ] | - [ ] | - [ ] | |
@@ -66,11 +66,11 @@
 |---|---|---|---|---|---|---|---|---|---|
 | F03-C1 | **HP:** Bấm nút "Đi tới trang chủ" | Tab mới mở đúng Trang chủ ReadHead; focus chuyển sang tab đó | | - [ ] | | | - [ ] | - [ ] | |
 | F03-C2 | **HP:** Đã đăng nhập web trước đó → bấm nút | Vào thẳng trang chủ đã đăng nhập; **đăng xuất web không làm extension mất phiên** và ngược lại — 2 bên độc lập | - [ ] | | - [ ] | | - [ ] | - [ ] | `web-dashboard.md` §2.6 |
-| F03-C3 | **BD:** Build thiếu địa chỉ trang chủ (cấu hình sai) → bấm nút | ⚠︎ Nút bị vô hiệu hóa hay mở trang dự phòng? Hành vi phải được định nghĩa rõ — hiện trạng cần xác nhận | | - [ ] | | - [ ] | - [ ] | - [ ] | ⚠︎ cần owner chốt |
+| F03-C3 | **BD:** Build thiếu địa chỉ trang chủ (cấu hình sai) → bấm nút | Nút bị vô hiệu hóa (`data-portal-configured`, i18n `portalNotConfigured`) — KHÔNG mở trang dự phòng. **Unit-tested 14/12** (live chỉ test được khi build thiếu env — không tái hiện được trên build dev có .env) | ✅ | - [x] | | - [x] | - [x] | | ✅ quyết định #2 |
 | F03-C4 | **BD:** Bấm nút 2 lần thật nhanh | Chỉ mở đúng 1 tab, không mở trùng | | | | | - [ ] | - [ ] | |
 | F03-C5 | **NET:** Offline → bấm nút | Tab vẫn mở; trang chủ tự hiển thị banner offline của chính nó | | | | | - [ ] | - [ ] | |
 | F03-C6 | **SEC:** Kiểm nút khi cấu hình địa chỉ trang chủ sai (không phải origin portal) | Nút KHÔNG mở trang lạ — chỉ nhận địa chỉ portal đã định nghĩa | | | | - [ ] | - [ ] | - [ ] | |
-| F03-C7 | **QA:** Đã có sẵn tab trang chủ đang mở → bấm nút | ⚠︎ Mở tab mới hay focus về tab cũ? Spec im lặng — chốt + test | | | - [ ] | | - [ ] | | ⚠︎ cần owner chốt |
+| F03-C7 | **QA:** Đã có sẵn tab trang chủ đang mở → bấm nút | FOCUS tab cũ cùng origin (`chrome.tabs.query` + `tabs.update({active})` + `windows.update({focused})`); không có tab → mở mới. **PASS live 14/12** (probe batch1 S7: 1 tab trước = 1 tab sau) | | | ✅ | - [x] | - [x] | | ✅ quyết định #3 |
 
 ## F04 · Vòng đời popup khi extension update / service worker
 
