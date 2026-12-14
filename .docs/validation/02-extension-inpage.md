@@ -37,11 +37,11 @@
 | F01-C3 | **HP:** Trên web portal thêm domain đang mở vào blacklist → quay lại tab đó ngay không refresh | Bubble/chip/popover/toast trên tab biến mất **ngay lập tức** — re-evaluate không chờ navigation | | | - [ ] | | - [ ] | - [ ] | |
 | F01-C4 | **ER:** Trên trang bị chặn, tìm mọi chỗ trên màn hình để tiếp tục dùng ReadHead | Không có nút/inline override nào hiện (khác trường hợp dữ liệu nhạy cảm có nút Override) — màn hình giữ trạng thái blocked | | | | - [ ] | - [ ] | - [ ] | `error-codes.md` §2.4 |
 | F01-C5 | **BD:** Vào lần lượt các sub-domain của domain có wildcard `*.bank.com` (`a.bank.com`, `x.y.bank.com`) và 1 domain cùng tên cấu hình không wildcard | Mọi sub-domain đều bị chặn; domain không wildcard chỉ match exact — không bị lây sang nhau | | | | - [ ] | - [ ] | - [ ] | |
-| F01-C6 | **BD:** Vào 4 biến thể cùng domain: có port (`localhost:3000`), http vs https, có/không `www.` | Gate match nhất quán theo quy tắc đã định trên cả 4 biến thể — không biến thể lọt bất thường | | | | - [ ] | - [ ] | - [ ] | ⚠︎ spec chưa định nghĩa normalization — chốt |
+| F01-C6 | **BD:** Vào 4 biến thể cùng domain: có port (`localhost:3000`), http vs https, có/không `www.` | Gate match nhất quán: so hostname thuần — lowercase, strip `www.`, bỏ scheme+port (fix `stripHostVariants` cả 2 phía). **PASS live 14/12** (probe batch1 S1: blacklist `example.org` chặn cả www; +6 unit tests port/www) | | | | - [x] | - [x] | - [x] | ✅ quyết định #4 |
 | F01-C7 | **BD:** Blacklist đã đủ 100 mục trên web portal → bấm thêm mục thứ 101 | Thêm bị từ chối với thông báo rõ ràng trên portal; gate trên extension không đổi | | | - [ ] | | - [ ] | - [ ] | Giới hạn §4.3 |
 | F01-C8 | **BD:** Xóa domain khỏi blacklist trên web portal trong khi tab trang đó đang mở | Surfaces **quay lại ngay** trên tab đó, không cần reload | | | - [ ] | | - [ ] | - [ ] | |
 | F01-C9 | **SYNC:** Máy A thêm domain vào blacklist → máy B (cùng account) mở trang đó sau sync | Máy B áp dụng gate ngay — surfaces ẩn đúng trên B | - [ ] | | | | - [ ] | - [ ] | |
-| F01-C10 | **NET:** Ngắt mạng → vào 1 trang trong blacklist khi extension không tải được settings | ⚠︎ Hành vi gate offline: dùng cache cuối hay chặn? Mặc định đề xuất fail-safe dùng cache — hiện trạng cần xác nhận | | | | - [ ] | - [ ] | | |
+| F01-C10 | **NET:** Ngắt mạng → vào 1 trang trong blacklist khi extension không tải được settings | **Fail-CLOSED**: cache-first; KHÔNG có cache (chưa sync/lỗi storage) → KHÔNG chạy gì (content script + badge + reading-recorder đồng bộ). **PASS live 14/12** (probe batch1 S2: xóa cache → zero surface; sync lại → mở) | | | | - [x] | - [x] | | ✅ quyết định #5 |
 | F01-C11 | **UI:** Đổi ngôn ngữ vi↔en + dark mode trên web portal → mở chat surface trên trang blocked | Thông báo blocked hiển thị đúng cả 2 ngôn ngữ và cả 2 mode | | | - [ ] | | - [ ] | - [ ] | |
 | F01-C12 | **SEC:** Thử các biến thể lách gate: subdomain trá hình (`evil.bank.com.evil.io`), IDN homograph, viết hoa domain | Không biến thể nào lọt qua wildcard sai — surfaces vẫn bị chặn đúng như domain gốc | | | | - [ ] | - [ ] | - [ ] | SEC bắt buộc |
 | F01-C13 | **QA:** Trên trang blacklist, gạt master switch TẮT→BẬT từ popup → nhìn trang | Vẫn blocked — không nhấp nháy surface hiện lên rồi ẩn | | | | | - [ ] | - [ ] | |
@@ -72,7 +72,7 @@
 | F03-C1 | **HP:** Update/reload extension (chrome://extensions) khi trang đang mở → nhìn tab | Banner *"ReadHead was updated — reload this page"* xuất hiện; không crash, không treo | | | | | - [ ] | - [ ] | |
 | F03-C2 | **HP:** Đang bật kiểu chữ re-render (bionic/OpenDyslexic) → update extension → nhìn trang | Text gốc được phục hồi sạch trước khi inject mới — không double-bold, nút undo vẫn hoạt động | - [ ] | | | | - [ ] | - [ ] | §10.2 |
 | F03-C3 | **HP:** Gõ dở câu hỏi → update extension → mở lại chat surface | Bản nháp còn nguyên trong composer như trước khi update | | | - [ ] | | - [ ] | - [ ] | |
-| F03-C4 | **BD:** Có highlight `<mark>` trên trang lúc update → reload trang + extension → mở popover | ⚠︎ Mark mồ côi được re-attach hay hiện muted? Chốt theo FE-19 behavior — hiện trạng cần xác nhận | | | - [ ] | | - [ ] | | |
+| F03-C4 | **BD:** Có highlight `<mark>` trên trang lúc update → reload trang + extension → mở popover | Mark mồ côi được re-attach khi text còn khớp (FE-19 reactivate). **PASS live 14/12** (probe batch1 S5: reload → mark quay lại, không cần sửa code) | | | - [x] | - [x] | - [x] | | ✅ quyết định #6 |
 | F03-C5 | **BD:** Update extension giữa lúc stream đang chạy → reload page → mở chat surface | Stream chết không cứu được; partial text + draft giữ read-only, có nút retry thủ công | | | | | - [ ] | - [ ] | |
 | F03-C6 | **NET:** Ngắt mạng → update extension → nhìn banner trên tab | Banner vẫn hiện; không báo lỗi mạng, không thao tác gửi gì ra ngoài | | | | | - [ ] | - [ ] | |
 | F03-C7 | **SEC:** Update extension làm thay đổi quyền → thao tác từ tab gắn context cũ | Không chấp nhận handoff từ context chết — surfaces yêu cầu reload đúng, không nhận trạng thái cũ | | | | - [ ] | - [ ] | | |
@@ -98,7 +98,7 @@
 | F04-C12 | **NET:** Ngắt mạng → bôi đen → lần lượt bấm Highlight và Explain | Highlight hiện toast lỗi offline; Explain không gửi — cả hai thông báo offline rõ ràng | | | - [ ] | | - [ ] | - [ ] | |
 | F04-C13 | **SEC:** Bôi đen trên trang có script riêng của trang chủ; style trang cố tình phá vùng bubble | Bubble nằm trong Shadow DOM closed — trang không đọc/can thiệp được DOM bubble, style host không phá bubble (ADR-03) | - [ ] | | | - [ ] | - [ ] | - [ ] | |
 | F04-C14 | **UI:** Mở bubble bằng bôi đen → điều hướng SPA đổi URL | Bubble tự dismiss | | | | | - [ ] | - [ ] | |
-| F04-C15 | **UI:** Mở bubble → cuộn trang cho selection trôi khỏi màn hình | ⚠︎ Bubble theo anchor hay ẩn? Chốt + test — hiện trạng cần xác nhận | | | - [ ] | | - [ ] | | |
+| F04-C15 | **UI:** Mở bubble → cuộn trang cho selection trôi khỏi màn hình | Menu ẦN ngay khi cuộn (scroll capture+passive → dismiss; hết ghost menu fixed-position đè nội dung). **PASS live 14/12** (probe batch1 S6 — cần fix code; scrollY 0→400, chip biến mất) | | | - [x] | - [x] | - [x] | | ✅ quyết định #7 |
 | F04-C16 | **QA:** Bôi đen trên 5 trang mẫu khác nhau (blog, docs, forum, news, trang tiếng Việt) | Bubble luôn hiện đúng vị trí gần selection trên mọi trang | | | | | - [ ] | - [ ] | |
 
 ## F05 · Toast kết quả nút nhanh (Explain / Summarize / Translate)
@@ -130,22 +130,22 @@
 
 | ID | Thao tác trên FE | Kỳ vọng hiển thị | SA | OPS | BA | SEC | DEV | QA | Ghi chú |
 |---|---|---|---|---|---|---|---|---|---|
-| F06-C1 | **HP:** Bôi đen → bấm **Highlight** trên bubble | Đoạn được gắn màu `<mark>` sau khi hệ thống confirm; popover mở/edit được ngay | - [ ] | | | - [ ] | - [ ] | - [ ] | |
-| F06-C2 | **HP:** Bấm mark → popover đổi màu (trong 4 màu chuẩn) + gõ user_note | Màu/note áp dụng ngay trên trang (optimistic) — không phải chờ | | | | | - [ ] | - [ ] | |
+| F06-C1 | **HP:** Bôi đen → bấm **Highlight** trên bubble | Đoạn được gắn màu `<mark>` sau khi hệ thống confirm; popover mở/edit được ngay | - [x] | | | - [x] | - [x] | - [x] | ✅ probe F 13/12 (extension thật dist-extension + CDP DOMSnapshot pierce closed shadow, xác minh qua PostgreSQL): bôi đen thật (drag CDP) → chip Highlight → POST /reading/highlights server-confirmed → mark + popover mở ✓ |
+| F06-C2 | **HP:** Bấm mark → popover đổi màu (trong 4 màu chuẩn) + gõ user_note | Màu/note áp dụng ngay trên trang (optimistic) — không phải chờ | | | | | - [x] | - [x] | ✅ **PASS (sau fix F-NOTE-1, 2026-12-13)** probe F: MÀU ✓ — "Xanh dương" → optimistic + PATCH, DB color=blue. NOTE ✓ — không cần nút Lưu: note tự lưu **debounced 700ms khi gõ** + **flush khi popover unmount** (Escape). Re-test extension thật sau fix: gõ note → Escape → DB `user_note="Note B — Escape phải giữ"` (version=2 — PATCH đã chạy) ✓; click ra ngoài vẫn lưu ✓. Chi tiết bug + fix xem FINDING F-NOTE-1 bên dưới |
 | F06-C3 | **HP:** Popover → bấm Delete → confirm | Mark biến mất khỏi trang ngay; việc xóa lan sang thiết bị khác qua sync | | | | | - [ ] | - [ ] | |
 | F06-C4 | **ER:** Ngắt mạng → bấm Highlight | Toast lỗi hiện; KHÔNG có hàng đợi gửi lại, KHÔNG xuất hiện `<mark>` "ma" chưa confirm (ADR-07) | | | | | - [ ] | - [ ] | |
 | F06-C5 | **ER:** Sửa cùng 1 highlight trên máy A và máy B → mở popover trên máy về sau | Khi hệ thống trả `409 SYNC_CONFLICT`, conflict modal chuẩn (ADR-13) hiện: Keep local / Accept cloud | - [ ] | | | | - [ ] | - [ ] | |
 | F06-C6 | **ER:** Xóa highlight từ web portal trên 1 máy → mở popover highlight đó trên máy khác | Khi hệ thống trả `404 HIGHLIGHT_NOT_FOUND` (đã tombstone ở máy khác), highlight remove khỏi trang + toast, không crash | | | | | - [ ] | - [ ] | |
 | F06-C7 | **ER:** Tạo highlight thứ 201 trên cùng 1 trang (đã đủ 200) | Tạo bị từ chối với thông báo lỗi; khi còn gần 200, counter warning hiện | | | | | - [ ] | - [ ] | |
-| F06-C8 | **BD:** Gõ note rất dài (vượt giới hạn BE) vào ô note popover | Khi hệ thống trả `422`, thông báo chỉ đúng vào ô note; note chứa emoji/RTL lưu đúng | | | | | - [ ] | - [ ] | ⚠︎ xác nhận max length note từ BE schema |
+| F06-C8 | **BD:** Gõ note rất dài (vượt giới hạn BE) vào ô note popover | FE clamp tại 10.000 ký tự (`maxLength={10_000}` đúng BE schema) → BE KHÔNG bao giờ 422; emoji/RTL lưu nguyên vẹn. **PASS live 14/12** (probe batch2 T3: gõ 10.007 ký tự → DB nhận 9.999 code points; note "🚀 + العربية" lưu đúng) | | | | | - [x] | - [x] | ✅ quyết định #8 (clamp A) |
 | F06-C9 | **BD:** Xóa trắng ô note trong popover → lưu | Note bị xóa sạch; màu highlight KHÔNG bao giờ bị reset thành rỗng | | | | | - [ ] | - [ ] | |
 | F06-C10 | **BD:** Sau khi SPA sửa nội dung làm đoạn highlight mất khỏi trang → mở popover mark đó | Trạng thái "highlight no longer on page": hiển thị muted, vẫn edit/delete + nút Open page | | | - [ ] | | - [ ] | - [ ] | |
 | F06-C11 | **BD:** Bôi đen đè lên vùng đã có mark cũ → Highlight | Merge không làm hỏng DOM, text gốc không mất | | | | | - [ ] | - [ ] | |
 | F06-C12 | **BD:** Bôi đen hoàn toàn trong vùng đã được mark toàn phần | Hành vi hợp lý — không mark lồng vô hạn | | | | | - [ ] | - [ ] | |
 | F06-C13 | **BD:** Tạo highlight chứa NUL/ký tự invalid Unicode | Khi hệ thống trả `422`, thông báo rõ; selection vẫn giữ nguyên trên trang | | | | | - [ ] | - [ ] | `error-codes.md` §2.2 |
 | F06-C14 | **NET:** Bấm Highlight liên tục khi hệ thống đang trả lỗi rate limit | Nút disable + đếm ngược, KHÔNG tự retry vòng | | - [ ] | | | - [ ] | - [ ] | |
-| F06-C15 | **SYNC:** Ngắt mạng → bấm Highlight → quan sát toast/hành vi | ⚠︎ Offline-capable hay không? ADR-07 (outbox) mâu thuẫn với "offline → toast, KHÔNG queue" §3.4 — chốt một trong hai | - [ ] | | - [ ] | | - [ ] | | Mâu thuẫn spec nội tại — cần owner quyết |
-| F06-C16 | **UI:** Bật Privacy Mode → tạo highlight mới → nhìn label trên mark/popover | Label trạng thái ephemeral hiện trên highlight mới | | | - [ ] | | - [ ] | | ⚠︎ chốt semantics (privacy mode có lưu highlight không) |
+| F06-C15 | **SYNC:** Ngắt mạng → bấm Highlight → quan sát toast/hành vi | **No-queue** (§3.4 thắng ADR-07 cho highlights MVP): offline → KHÔNG mark, KHÔNG row DB. **PASS live 14/12** (probe batch1 S4: marks + rows không đổi khi offline). ADR-07 ghi superseded cho highlights | - [x] | | - [x] | | - [x] | | ✅ quyết định #9 |
+| F06-C16 | **UI:** Bật Privacy Mode → tạo highlight mới → nhìn label trên mark/popover | Highlight VẪN lưu đầy đủ khi Privacy Mode (explicit action ≠ tracking — quyết định #10). **PASS live 14/12** (probe batch2 T2: privacy ON → tạo highlight → +1 row DB) | | | - [x] | | - [x] | | ✅ quyết định #10 |
 | F06-C17 | **SEC:** Gõ payload `<img onerror=...>` vào ô note → lưu → mở lại popover + danh sách highlight trên web | Payload không execute — hiển thị dạng text thuần ở cả popover và list web | | | | - [ ] | - [ ] | - [ ] | |
 | F06-C18 | **QA:** Tạo 10 highlights nhanh liên tiếp trên 1 trang dài | Mỗi mark đúng vị trí từng selection, không trôi khi layout shift | | | | | - [ ] | - [ ] | |
 
@@ -168,7 +168,7 @@
 | F07-C11 | **ER:** Đọc chậm trên trang có nội dung không đủ để phân tích | Khi hệ thống trả `400 UNREPRESENTATIVE_SOURCE`, không chip hiện | | | | | - [ ] | - [ ] | |
 | F07-C12 | **NET:** Ngắt mạng hoàn toàn → đọc bài dài | Proactive hints tắt hẳn — không chip nào trong suốt phiên offline | | | - [ ] | | - [ ] | - [ ] | |
 | F07-C13 | **SYNC:** Tắt dwell_tracking_enabled từ máy khác → đợi sync về máy đang đọc | Sau pull, không còn đo dwell / không chip | | | | | - [ ] | - [ ] | |
-| F07-C14 | **UI:** Dismiss chip rồi đếm giờ — thử lại ở 89s và 91s | ⚠︎ Chốt cooldown 90s tính từ dismiss hay từ lúc chip hiển thị — hiện trạng cần xác nhận | | | | | - [ ] | - [ ] | |
+| F07-C14 | **UI:** Dismiss chip rồi đếm giờ — thử lại ở 89s và 91s | ⚠︎ Chốt cooldown 90s tính từ dismiss hay từ lúc chip hiển thị — hiện trạng cần xác nhận | | | | | - [x] | - [x] | **PASS live 14/12** (probe batch3-chrome C1: chip hiện sau 28s → Escape dismiss → ở 89s VÀ 91s chip KHÔNG tái hiện) + hiện trạng code: cooldown **5 PHÚT** từ dismiss (`DISMISS_COOLDOWN_MS = 5*60_000`, DwellTracker.ts) + suppress 3 đoạn + `PARAGRAPH_GAP_MS = 90_000` là gap GIỮA 2 hint (không phải cooldown từ dismiss); code+spec `.docs/development/tasks.md` FE-10 khớp nhau. Quyết định #11 "cooldown 90s từ dismiss" MISMATCH → trình owner (khuyến nghị giữ code, #11 superseded) |
 | F07-C15 | **QA:** Đọc 3 bài liên tiếp, kích hoạt gợi ý ở mỗi bài | Counter 3 gợi ý/bài reset theo từng bài — không cộng dồn | | | | | - [ ] | - [ ] | |
 
 ## F08 · Hint chips — Gaze (camera, local ONNX)
@@ -202,7 +202,7 @@
 | F09-C2 | **HP:** Đọc các bài cùng domain để chip xuất hiện lần 3 trong 24h | Chip thứ 3 không hiện (cap 2 chip/domain/24h) | | | | | - [ ] | - [ ] | |
 | F09-C3 | **HP:** Bấm dismiss trên insight chip | Chip biến mất; dismiss chỉ ghi 1 lần — lỗi hệ thống không báo lại user | | | | | - [ ] | - [ ] | |
 | F09-C4 | **BD:** Khi 1 insight chip đang mở, revoke personalization consent trên web portal | Chip đang mở biến mất / không sinh chip mới | | | - [ ] | - [ ] | - [ ] | - [ ] | |
-| F09-C5 | **BD:** Đổi múi giờ máy để "qua ngày mới" → đọc tiếp domain đã hết cap | ⚠︎ Chốt cap 24h tính theo server hay theo máy — hiện trạng cần xác nhận | | | - [ ] | | - [ ] | | |
+| F09-C5 | **BD:** Đổi múi giờ máy để "qua ngày mới" → đọc tiếp domain đã hết cap | ⚠︎ Chốt cap 24h tính theo server hay theo máy — hiện trạng cần xác nhận | | | - [x] | | - [x] | | **PASS live 14/12** (probe batch3-api A4: Redis `insight_cap:{uid}:{domain}` INCR + EXPIRE 86400s **trượt từ lần đầu** (TTL=86400s đo được), n=[1,2,2] — 2 insight đầu có, lần 3 mất; đổi giờ máy KHÔNG ảnh hưởng vì TTL server-side rolling). Quyết định #12 "cap theo local midnight" MISMATCH → trình owner |
 | F09-C6 | **NET:** Ngắt mạng → đọc bài dài | Không sinh insight chip | | | | | - [ ] | - [ ] | |
 | F09-C7 | **SYNC:** Dismiss chip ở máy A → máy B đọc cùng domain trong 24h | Máy B không hiện lại chip cùng domain | - [ ] | | | | - [ ] | - [ ] | |
 | F09-C8 | **QA:** Consent để OFF mặc định → đọc liên tục 30 phút | Không một insight chip nào trong toàn bộ phiên | | | | | - [ ] | - [ ] | |
@@ -247,7 +247,7 @@
 | F11-C6 | **ER:** Khi hệ thống degraded (Redis sập) → mở tab URL có hội thoại cũ | Khi hệ thống trả `503 SERVICE_DEGRADED`, banner hiện và chỉ retry khi user bấm | | - [ ] | | | - [ ] | - [ ] | |
 | F11-C7 | **ER:** Giữa cuộc chat, xóa conversation từ web portal → quay lại tab extension thao tác tiếp | Khi hệ thống trả `404 CONVERSATION_NOT_FOUND`: toast + input khóa + về welcome view; partial text read-only | | | | | - [ ] | - [ ] | |
 | F11-C8 | **BD:** Mở 2 tab cùng 1 URL, hỏi ở mỗi tab 1 câu | Mỗi tab session riêng độc lập — hội thoại không merge (BE rule) | - [ ] | | - [ ] | | - [ ] | - [ ] | |
-| F11-C9 | **BD:** Vào lại URL chỉ khác `?utm=x` / fragment | ⚠︎ Chốt có tính cùng URL không (normalization) — hiện trạng cần xác nhận | | | - [ ] | | - [ ] | | |
+| F11-C9 | **BD:** Vào lại URL chỉ khác `?utm=x` / fragment | Fragment KHÔNG phải page identity (`pageKey()` = href bỏ `#…`); query GIỮ NGUYÊN là identity (BE exact-match → `?utm=x` vẫn là trang khác). **PASS live 14/12** (probe batch2 T1: tạo tại `url#section` → DB lưu `url` không fragment; reload → mark re-attach; 21/21 marks = rows DB) | | | - [x] | | - [x] | | ✅ quyết định #13 (FE fix `pageKey`) |
 | F11-C10 | **BD:** Ngắt mạng → mở lại 1 URL có hội thoại cũ | Dùng local index vẫn vào được hội thoại; thông báo bind sẽ hoàn tất khi online — không kẹt | | | | | - [ ] | - [ ] | |
 | F11-C11 | **SYNC:** Bind conversation ở máy B → máy A mở tab cũ | Máy A nhận đúng conversation đã bind — không tạo session trùng | - [ ] | | | | - [ ] | - [ ] | |
 | F11-C12 | **SEC:** Đăng nhập tài khoản khác trên cùng máy → thử mở hội thoại của user trước | Khi hệ thống trả `403/404` anti-enumeration, màn hình chỉ báo không tìm thấy — không phân biệt "có tồn tại" | | | | - [ ] | - [ ] | - [ ] | |
@@ -355,7 +355,7 @@
 | F16-C9 | **BD:** Trước khi submit, tìm mọi chỗ trên màn hình/network xem đáp án đúng có lộ không | `correct_option`/`explanation` không hiển thị ở bất kỳ đâu trên UI trước chấm — không leak qua network response | | | | - [ ] | - [ ] | - [ ] | |
 | F16-C10 | **BD:** Bỏ trống 1 câu trong 5 câu → bấm Submit | UI bắt hoàn thành đủ trước khi cho submit — không dính lỗi thiếu đáp án | | | | | - [ ] | - [ ] | |
 | F16-C11 | **BD:** Gen quiz từ trang rất ngắn/nội dung vô nghĩa | Bị từ chối với thông báo (`UNREPRESENTATIVE_SOURCE`) | | | - [ ] | | - [ ] | - [ ] | |
-| F16-C12 | **BD:** Đang 2 stream → bấm Gen quiz | ⚠︎ Chốt quiz gen có tính vào giới hạn stream không — hiện trạng cần xác nhận | | - [ ] | | | - [ ] | | |
+| F16-C12 | **BD:** Đang 2 stream → bấm Gen quiz | Quiz gen KHÔNG tính vào cap 2 stream (cap riêng). **PASS live 14/12** (probe batch2 T5: giữ 2 stream lease redis → quiz generate 200; stream thứ 3 = 429 `STREAM_CONCURRENCY_EXCEEDED`) | | - [x] | | | - [x] | | | ✅ quyết định #14 |
 | F16-C13 | **SYNC:** Làm quiz xong ở máy A → mở quiz history trên web/máy B | Trạng thái `is_submitted` hiển thị đúng | - [ ] | | | | - [ ] | - [ ] | |
 | F16-C14 | **QA:** Bật auto quiz rồi lướt nhanh trang (không đọc thật) | Không tự gen quiz khi chỉ scroll — cần dwell + tiến độ cuộn | | | | | - [ ] | - [ ] | |
 
@@ -369,7 +369,7 @@
 | F17-C2 | **HP:** Bấm nút danh sách hội thoại của tab | Chỉ hiện các hội thoại gắn với URL trang này — chọn để quay lại (rebind) | | | | | - [ ] | - [ ] | |
 | F17-C3 | **SA:** Tìm rename/delete/bulk wipe trong extension | Không có — các hành động quản lý chỉ ở web portal (audit code để xác nhận FE không có action này) | - [ ] | | - [ ] | | - [ ] | | |
 | F17-C4 | **ER:** Giữa cuộc chat, xóa conversation từ web → thao tác tiếp trong chat | Khi hệ thống trả `404 CONVERSATION_NOT_FOUND`: toast + khóa input + welcome view; partial read-only | | | | | - [ ] | - [ ] | Trùng F11-C7 — regression check |
-| F17-C5 | **BD:** Bấm Clear khi stream đang chạy | ⚠︎ Chốt dừng stream trước hay từ chối Clear — hiện trạng cần xác nhận | | | | | - [ ] | - [ ] | |
+| F17-C5 | **BD:** Bấm Clear khi stream đang chạy | HỦY stream rồi Clear; phần đã render được lưu an toàn trên BE (abort → persist partial). **PASS live 14/12** (probe batch2 T4: stream chạy → Clear giữa stream → messages +2 (user + assistant partial "Chào bạn, tôi là ReadHead…" lưu DB); coordinator clear local-only, không xóa conversation BE) | | | | | - [x] | - [x] | | ✅ quyết định #15 |
 | F17-C6 | **BD:** Bấm Clear 2 lần liên tiếp | 2 session mới lần lượt — không lỗi | | | | | - [ ] | - [ ] | |
 
 ## F18 · Shared error/empty/loading states (in-page)
@@ -400,3 +400,14 @@
 - Mâu thuẫn spec phát hiện: F06-C15 (highlight offline: outbox ADR-07 vs "KHÔNG queue" §3.4) — **cần owner quyết trước validate**.
 - Điểm rủi ro validate cao nhất: F13 (privacy fail-closed), F14 (SSE lifecycle), F11 (rebind), F06 (sync conflict).
 - Mọi case đều thực hiện được bằng thao tác trên giao diện extension; không case nào yêu cầu gọi API trực tiếp — mã lỗi BE chỉ xuất hiện dạng "khi hệ thống trả lỗi X, màn hình hiện Y" hoặc trong Trace/Ghi chú.
+
+## Findings manual-test 13/12 (extension thật, stack thật)
+
+| ID | Mức | Phát hiện |
+|---|---|---|
+| **F-NOTE-1** | P1 — bug mất dữ liệu → **✅ FIXED 13/12** | **Note highlight bị MẤT khi popover đóng bằng Escape** (mọi đường đóng không qua blur). Repro probe `probe-manual-f-extension.mjs` (extension thật + PostgreSQL thật): gõ note → Escape → DB `user_note=NULL, version=1` — PATCH không bao giờ xảy ra vì React unmount textarea mà Chrome không fire `blur`/`focusout` trên element bị remove. Nguyên nhân là nguyên nhân report "không ghi chú được" của owner 13/12. **Fix đã apply** (`HighlightPopover.tsx`, phương án (a)+(b)): (a) debounce auto-save 700ms khi gõ — đúng spec F06-C2 "áp dụng ngay"; (b) flush note trong unmount cleanup — lưới an toàn cho mọi đường đóng (Escape/hide/delete), StrictMode-safe qua `savedRef`. Không cần nút Lưu. Verify: 9/9 unit tests mới (`HighlightPopover.test.tsx` — debounce, burst, unmount flush, no-duplicate, StrictMode-safe) + re-run probe extension thật **5/5 PASS** (note giữ sau Escape, version bump lên 2). Ghi chú phụ: popover hardcode tiếng Việt inline thay vì dùng i18n (`extension.highlight.*` — key `save:"Lưu"` bỏ không dùng) — để owner quyết i18n popover theo batch khác |
+
+## Bằng chứng probe 13/12
+
+- `ReadHead-FE/scripts/probe-manual-f-extension.mjs` — extension thật (`dist-extension`, `--load-extension`) + login handoff thật (panel wizard → portal → `chrome.storage`) → example.com: drag-select CDP thật → chip Highlight (CDP `DOMSnapshot.captureSnapshot` pierce closed shadow + `DOM.getBoxModel` tọa độ CSS) → 4 test: A note+blur=✅ (DB), C màu=✅ (DB color=blue), D xóa=✅ (tombstone), B note+Escape=✅ sau fix (note giữ, version bump). Kết quả sau fix: `5 PASS, 0 FAIL`.
+- Unit regression: `ReadHead-FE/src/extension/content/__tests__/HighlightPopover.test.tsx` — 9/9 PASS (debounce 700ms, burst=1 save, unmount flush, blur immediate, no-duplicate, StrictMode-safe, Escape+focus restore).

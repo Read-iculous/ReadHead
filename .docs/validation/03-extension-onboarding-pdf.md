@@ -68,7 +68,7 @@
 | F03-C7 | **BD:** Dán key có khoảng trắng đầu/cuối; rồi dán key chỉ toàn khoảng trắng | Tự làm sạch khoảng trắng 2 đầu; toàn khoảng trắng bị chặn với thông báo | | | | | - [ ] | - [ ] | |
 | F03-C8 | **BD:** Nhập key rất dài chứa ký tự đặc biệt | Báo lỗi rõ ràng, không crash | | | | | - [ ] | - [ ] | |
 | F03-C9 | **BD:** Key ĐÚNG nhưng tài khoản provider đã cạn hạn mức | Xác thực vẫn qua (không phải lỗi key); lỗi hạn mức chỉ gặp khi dùng sau này | | | - [ ] | | - [ ] | - [ ] | |
-| F03-C10 | **BD:** Sau khi có lỗi, đổi provider trên dropdown | ⚠︎ Lỗi cũ có được xóa sạch, ô nhập giữ hay xóa? — chốt UX | | | - [ ] | | - [ ] | | |
+| F03-C10 | **BD:** Sau khi có lỗi, đổi provider trên dropdown | Lỗi cũ xóa sạch + GIỮ key đã nhập + focus ô key (fix `ByokSection.tsx`: `setFormError(null)` + `keyInputRef.focus()` khi change provider). **PASS live 14/12** (probe batch2 T7: OpenAI key sai → alert "Key không hợp lệ…" → đổi sang gemini → alert=0, key giữ nguyên, focus ô password). Form BYOK duy nhất nằm ở Web Portal — extension không có form key riêng | | | - [x] | | - [x] | | | ✅ quyết định #18 |
 | F03-C11 | **BD:** Cài lại extension khi account đã có key hợp lệ | Bước API key tự bỏ qua | - [ ] | | | | - [ ] | - [ ] | |
 | F03-C12 | **SEC:** Sau khi lưu, tìm key ở mọi nơi hiển thị (form, danh sách, console) | Key KHÔNG bao giờ hiện đầy đủ — luôn dạng che | | | | - [ ] | - [ ] | - [ ] | |
 | F03-C13 | **SEC:** Bấm vào ô key với password manager bật | Password manager KHÔNG tự điền nhầm vào ô key | | | | - [ ] | - [ ] | - [ ] | |
