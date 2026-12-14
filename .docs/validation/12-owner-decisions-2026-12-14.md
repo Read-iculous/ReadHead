@@ -106,6 +106,35 @@ convRows=0`. dist-extension đã rebuild.
    đạt dwell ≥45s trên MỘT đoạn — đúng thiết kế FE-10/FE-36 (chống gợi ý ở
    đoạn chưa đọc kỹ), ghi lại để làm rõ khi cần.
 
+## Bug mới sau merge PR #62 — F-MODEL-1 follow-up (14/12, owner report)
+
+**Hiện tượng:** owner add key Gemini kèm model `gemini-3.1-flash-lite-preview`
+trên portal (03:12) — BE mirror đúng (`settings.default_model`, DB xác nhận) —
+nhưng side panel vẫn hiển thị VÀ gọi `gemini-3.5-flash-lite`.
+
+**Root cause (3 tầng, toàn FE):**
+1. `adoptServerDefault` thua MỌI pick đã persist — kể cả pick chỉ là bản sao
+   của default CŨ hoặc factory initial; `hydrate()` mỗi lần mount panel khôi
+   phục nó (persist vĩnh viễn).
+2. Picker chỉ có catalog tĩnh 3 model: BE default không hiện, không chọn được;
+   `onChange` chỉ tra `MODEL_CATALOG` nên option merged cũng không select được.
+3. Settings chỉ boot-pull: key thêm trên portal không tới panel đang mở.
+
+**Lưu ý:** turn 03:13:43 ĐÃ chạy đúng 3.1 (DB `messages.model_used`) — mirror
+hoạt động ở session đó nhưng trạng thái không "dính"; các turn sau revert về
+3.5 (payload model thắng BE default: `ai_service.py` `data.model or …`).
+
+**Fix (FE commit `04a8964`, 5 file, +5 tests — 896/896, lint/type-check sạch):**
+- `adoptServerDefault` change-detection (storage key mới
+  `readhead_server_default_model`): pick trùng default cũ/factory initial
+  KHÔNG được coi là lựa chọn → force-adopt default mới + persist; pick thật
+  sự khác biệt vẫn thắng (giữ tinh thần FE-11).
+- `ModelSelector`: offer BE default (nhãn "mặc định") khi provider có key;
+  `onChange` tra danh sách merged; focus/visible revalidate cả settings.
+
+Owner cần reload extension (dist đã rebuild). Turn mới phải badge
+`gemini-3.1-flash-lite-preview`.
+
 ## ⚠️ MISMATCH phát hiện batch-3 — cần owner chốt lại (không phải bug code)
 
 | # gốc | Case | Quyết định owner | Hiện trạng code + bằng chứng live | Khuyến nghị |
