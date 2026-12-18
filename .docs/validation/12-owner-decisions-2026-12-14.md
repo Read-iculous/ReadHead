@@ -259,6 +259,7 @@ Kèm theo owner duyệt cùng phiên:
 | 13 | F11-C9 | URL normalize: bỏ fragment, giữ nguyên query (`?utm=x` → KHÁC URL; `#frag` → CÙNG URL) |
 | 14 | F16-C12 | Quiz gen KHÔNG tính vào giới hạn 2 stream (cap riêng của quiz) |
 | 15 | F17-C5 | Clear khi đang stream → HỦY stream rồi Clear (phần đã render được lưu an toàn) |
+| 24 | F03-C1 | Update extension khi trang đang mở → **để người dùng tự reload**: banner "ReadHead đã được cập nhật — hãy tải lại trang này" trên host DOM (top-frame, idempotent, nút Tải lại + Tạm ẩn, i18n vi/en) — KHÔNG auto-reload trang (15/12, kèm PR #21) |
 
 ## File 03 — Onboarding/PDF
 
